@@ -1,4 +1,5 @@
-// Package httpapi — HTTP-адаптер analysis-service: JSON ↔ команды приложения.
+// Package httpapi — primary-адаптер Analysis. Принимает запросы на проверку
+// и выдаёт отчёты через app.UseCases.
 package httpapi
 
 import (

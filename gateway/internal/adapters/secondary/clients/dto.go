@@ -6,8 +6,8 @@ import (
 	"vyshbuild/gateway/internal/projection"
 )
 
-// Форматы внутренних API (wire DTO). Не экспортируются: если storing или analysis
-// поменяют JSON, правится только этот файл, а app и domain не замечают.
+// DTO описывают JSON внутренних API Store и Analysis. Клиенты используют их
+// для преобразования ответов в проекции Gateway.
 
 type errorBody struct {
 	Error   string `json:"error"`

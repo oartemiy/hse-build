@@ -7,8 +7,8 @@ import (
 	"vyshbuild/analysis/internal/domain"
 )
 
-// AnalyzeRequest — тело POST /analyze. Здесь только формат; инварианты
-// проверяет домен (domain.NewSubmissionRef), а не DTO.
+// AnalyzeRequest — JSON-тело POST /analyze. UUID и метаданные
+// проверяются в domain.NewSubmissionRef.
 type AnalyzeRequest struct {
 	SubmissionID string `json:"submission_id"`
 	FileID       string `json:"file_id"`

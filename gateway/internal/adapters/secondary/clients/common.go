@@ -1,8 +1,5 @@
-// Package clients — адаптеры портов app.SubmissionStore и app.Analyzer поверх
-// HTTP API внутренних сервисов (паттерн Adapter / Anti-Corruption Layer).
-//
-// Здесь и только здесь известны URL, JSON-форматы и коды ответов storing/analysis.
-// Наружу пакет отдаёт доменные типы и app.ServiceError.
+// Package clients реализует исходящие порты Gateway поверх HTTP API Store и
+// Analysis. Клиенты преобразуют ответы сервисов в проекции и ошибки app.ServiceError.
 package clients
 
 import (
@@ -39,12 +36,12 @@ func (b base) Ping(ctx context.Context) error {
 	return nil
 }
 
-// do выполняет запрос и переводит сетевые сбои и не-2xx ответы в app.ServiceError.
-// При успехе вызывающий обязан закрыть resp.Body.
+// do преобразует сетевые сбои и HTTP-ответы со статусом от 400 в app.ServiceError.
+// При получении ответа вызывающий закрывает resp.Body.
 func (b base) do(req *http.Request) (*http.Response, error) {
 	resp, err := b.http.Do(req)
 	if err != nil {
-		// Клиент gateway сам отменил запрос — это не падение сервиса.
+		// Отмену запроса передаём вызывающему через ошибку контекста.
 		if ctxErr := req.Context().Err(); ctxErr != nil && !errors.Is(ctxErr, context.DeadlineExceeded) {
 			return nil, ctxErr
 		}

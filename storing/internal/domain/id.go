@@ -2,7 +2,7 @@ package domain
 
 import "uuid"
 
-// ID — идентификатор сущности.
+// ID хранит UUID сущности в двоичном виде.
 type ID uuid.UUID
 
 // NewID генерирует UUIDv7 для новой сущности.
@@ -14,4 +14,5 @@ func ParseID(text string) (ID, error) {
 	return ID(id), err
 }
 
+// String возвращает каноническую строку UUID.
 func (id ID) String() string { return uuid.UUID(id).String() }

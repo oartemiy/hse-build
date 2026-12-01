@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Submission — факт сдачи (принадлежит storing-service).
+// Submission — данные сдачи, полученные из Store.
 type Submission struct {
 	ID           string
 	Student      string
@@ -36,7 +36,7 @@ type Check struct {
 	Message  string
 }
 
-// Report — build report (принадлежит analysis-service).
+// Report — результат проверки, полученный из Analysis.
 type Report struct {
 	ID           string
 	SubmissionID string
@@ -54,7 +54,7 @@ type BuildState string
 const (
 	BuildSuccess BuildState = "SUCCESS"
 	BuildFailed  BuildState = "FAILED"
-	BuildPending BuildState = "PENDING" // сдача сохранена, анализа ещё нет (analysis был недоступен)
+	BuildPending BuildState = "PENDING" // для сохранённой сдачи ещё нет отчёта
 )
 
 // SubmissionView — сдача вместе с её актуальным отчётом (если он есть).
@@ -74,7 +74,8 @@ func (v SubmissionView) State() BuildState {
 	}
 }
 
-// StudentSummary — итог студента по заданию: последняя попытка и была ли хоть одна зелёная.
+// StudentSummary содержит последнюю попытку и признак успеха хотя бы в одном
+// из актуальных отчётов по попыткам студента.
 type StudentSummary struct {
 	Student       string
 	Attempts      int
@@ -83,8 +84,7 @@ type StudentSummary struct {
 }
 
 // AssignmentOverview — сводка для преподавателя по заданию.
-// Счётчики Succeeded/Failed/Pending считаются по последней попытке каждого студента:
-// «у кого зелёный билд» — это про текущее состояние, а не про историю.
+// Счётчики Succeeded, Failed и Pending учитывают последнюю попытку каждого студента.
 type AssignmentOverview struct {
 	AssignmentID string
 	Submissions  []SubmissionView // все попытки, по времени

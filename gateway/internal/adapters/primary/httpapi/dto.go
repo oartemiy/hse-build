@@ -6,7 +6,7 @@ import (
 	"vyshbuild/gateway/internal/projection"
 )
 
-// Внешний JSON-контракт gateway (DTO + мапперы из домена).
+// DTO публичного JSON API Gateway и преобразования из проекций.
 
 type CheckResponse struct {
 	Name     string `json:"name"`
@@ -32,7 +32,7 @@ type Links struct {
 	Dashboard string `json:"dashboard"`
 }
 
-// SubmissionView — сдача + актуальный отчёт + ссылки.
+// SubmissionView — сдача, связанный отчёт и ссылки.
 type SubmissionView struct {
 	SubmissionID string          `json:"submission_id"`
 	Student      string          `json:"student"`

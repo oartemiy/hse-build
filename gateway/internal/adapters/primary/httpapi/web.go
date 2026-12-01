@@ -12,8 +12,7 @@ import (
 //go:embed templates/*.html
 var templatesFS embed.FS
 
-// Шаблоны получают DTO, а не доменные структуры: представление зависит
-// от внешнего контракта, а не от внутренностей.
+// Шаблоны получают DTO публичного API Gateway.
 var (
 	funcs = template.FuncMap{
 		"statusClass": func(s string) string {

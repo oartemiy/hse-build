@@ -5,8 +5,7 @@ import (
 	"fmt"
 )
 
-// Доменные ошибки. Домен не знает, в какие коды ответа они превратятся:
-// это решает транспортный слой (internal/adapters/primary/httpapi).
+// Доменные ошибки, которые primary-адаптер переводит в HTTP-ответы.
 var (
 	ErrNotFound   = errors.New("not found")
 	ErrValidation = errors.New("validation error")

@@ -24,8 +24,8 @@ func NewStore(baseURL string, timeout time.Duration) *StoreClient {
 	return &StoreClient{base{service: "storing", baseURL: baseURL, http: &http.Client{Timeout: timeout}}}
 }
 
-// Save собирает multipart-запрос к POST /files. Тело пишется потоком через io.Pipe,
-// поэтому gateway не держит файл в памяти целиком.
+// Save формирует тело POST /files потоком через io.Pipe. Файл читает из
+// уже разобранной формы, которую HTTP-обработчик передаёт приложению.
 func (c *StoreClient) Save(ctx context.Context, s app.NewSubmission) (projection.Submission, error) {
 	pr, pw := io.Pipe()
 	mw := multipart.NewWriter(pw)

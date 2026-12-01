@@ -19,7 +19,7 @@ const (
 type Entry struct {
 	Path    string // путь внутри архива, через '/'
 	Size    int64
-	Content []byte // nil, если содержимое не загружалось (слишком большой файл)
+	Content []byte // nil, если инспектор пропустил чтение из-за лимита
 }
 
 // Base — имя файла без каталогов, в нижнем регистре.
@@ -29,13 +29,13 @@ func (e Entry) Base() string { return strings.ToLower(path.Base(e.Path)) }
 func (e Entry) Ext() string { return strings.ToLower(path.Ext(e.Path)) }
 
 // Project — снимок присланного артефакта, который проверяют правила.
-// Как он получен (zip, tar, папка на диске) — забота адаптера ProjectInspector.
+// Инспектор формирует снимок по ZIP-архиву или отдельному файлу.
 type Project struct {
 	Filename string
 	Size     int64
 	Kind     Kind
 	Problem  string  // описание проблемы чтения, если Kind == KindCorruptedZip
-	Entries  []Entry // для KindPlainFile — ровно один элемент с самим файлом
+	Entries  []Entry // для непустого KindPlainFile содержит запись самого файла
 }
 
 // FilesWithExt возвращает файлы с любым из расширений (".go", ".py", …).

@@ -1,6 +1,5 @@
-// Package app — сценарии analysis-service и порты, которые им нужны.
-// Адаптеры (HTTP-клиент к storing, zip, хранилище отчётов) реализуют эти
-// интерфейсы в internal/adapters/secondary, и о них этот пакет ничего не знает.
+// Package app описывает сценарии Analysis. Primary-адаптер вызывает UseCases,
+// а адаптеры из internal/adapters/secondary получают файл, разбирают его и сохраняют отчёт.
 package app
 
 import (
@@ -11,7 +10,7 @@ import (
 	"vyshbuild/analysis/internal/domain"
 )
 
-// UseCases — входной порт приложения для клиентских адаптеров.
+// UseCases — входной порт Analysis для primary-адаптера.
 type UseCases interface {
 	Analyze(ctx context.Context, cmd AnalyzeCommand) (domain.Report, error)
 	GetReport(ctx context.Context, id domain.ID) (domain.Report, error)
@@ -40,8 +39,8 @@ type ArtifactSource interface {
 	Fetch(ctx context.Context, fileID domain.ID) ([]byte, error)
 }
 
-// ProjectInspector превращает байты файла в доменный снимок проекта.
-// Не возвращает ошибок: нечитаемый архив — это тоже факт (domain.KindCorruptedZip).
+// ProjectInspector строит снимок проекта из артефакта. Сбой разбора ZIP
+// отражается в снимке как domain.KindCorruptedZip.
 type ProjectInspector interface {
 	Inspect(filename string, data []byte) domain.Project
 }

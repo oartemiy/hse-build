@@ -1,6 +1,5 @@
-// Package ziparchive — адаптер порта app.ProjectInspector: читает zip из памяти
-// и строит domain.Project. Формат архива — техническая деталь, поэтому живёт здесь,
-// а правила в домене видят только список файлов и их содержимое.
+// Package ziparchive реализует app.ProjectInspector. Собирает снимок из ZIP
+// в памяти или представляет одиночный файл как одну запись проекта.
 package ziparchive
 
 import (
@@ -12,7 +11,7 @@ import (
 	"vyshbuild/analysis/internal/domain"
 )
 
-// Limits защищают от zip-бомб: сколько файлов и байтов содержимого читаем.
+// Limits задаёт число записей ZIP и бюджет чтения их содержимого.
 type Limits struct {
 	MaxEntries      int
 	MaxFileContent  int64 // содержимое файлов крупнее не загружается (Content = nil)

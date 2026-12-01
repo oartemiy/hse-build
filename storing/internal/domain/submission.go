@@ -1,8 +1,4 @@
-// Package domain — доменная модель storing-service: сдачи и артефакты.
-//
-// Здесь нет HTTP, JSON, файловой системы и БД — только сущности, value object'ы
-// и их инварианты. Пакет не импортирует ничего из internal/: все зависимости
-// направлены к нему, а не от него.
+// Package domain определяет агрегат сдачи, метаданные артефакта и правила Store.
 package domain
 
 import (
@@ -20,7 +16,7 @@ const (
 	MaxFilenameLen   = 255
 )
 
-// Student — кто сдаёт работу (value object).
+// Student хранит нормализованное имя студента.
 type Student struct{ name string }
 
 func (s Student) String() string { return s.name }
@@ -34,8 +30,8 @@ func NewStudent(raw string) (Student, error) {
 	return Student{name: v}, nil
 }
 
-// AssignmentID — идентификатор задания: «hw-3», «ДЗ-1» (value object).
-// Используется в URL, поэтому допускаем только буквы, цифры, '-' и '_'.
+// AssignmentID — строковый ключ задания, например «hw-3» или «ДЗ-1».
+// В ключе допустимы буквы, цифры, дефис и подчёркивание.
 type AssignmentID struct{ value string }
 
 func (a AssignmentID) String() string { return a.value }
@@ -131,7 +127,7 @@ func (s Submission) Artifact() Artifact         { return s.artifact }
 func (s Submission) Attempt() int               { return s.attempt }
 func (s Submission) CreatedAt() time.Time       { return s.createdAt }
 
-// NextAttemptAfter присваивает сдаче номер после последней попытки в её задании.
+// NextAttemptAfter присваивает номер после последней попытки того же студента по заданию.
 func (s Submission) NextAttemptAfter(lastAttempt int) (Submission, error) {
 	return RestoreSubmission(s.id, s.student, s.assignment, s.artifact, lastAttempt+1, s.createdAt)
 }

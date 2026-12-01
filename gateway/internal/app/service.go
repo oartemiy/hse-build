@@ -13,8 +13,8 @@ type SubmitResult struct {
 	AnalysisError error // != nil, если сдача сохранена, но анализ не выполнен
 }
 
-// SubmissionDetails — сдача с актуальным отчётом; ReportError != nil,
-// если отчёт получить не удалось (analysis недоступен) — ответ деградирует, но не падает.
+// SubmissionDetails содержит сдачу и её актуальный отчёт. ReportError передаёт
+// ошибку запроса отчёта, при которой данные самой сдачи доступны.
 type SubmissionDetails struct {
 	View        projection.SubmissionView
 	ReportError error
@@ -31,9 +31,8 @@ func NewService(store SubmissionStore, analyzer Analyzer, health ...HealthChecke
 	return &Service{store: store, analyzer: analyzer, health: health}
 }
 
-// Submit — сценарий сдачи: Store (сохранить) → Analysis (проверить).
-//   - storing упал или отклонил данные → ошибка, ничего не сохранено;
-//   - analysis упал → сдача сохранена, состояние PENDING, анализ можно повторить.
+// Submit запрашивает сохранение работы в Store и при подтверждении запускает
+// Analysis. Если анализ завершился ошибкой, возвращает сохранённую сдачу и причину сбоя.
 func (s *Service) Submit(ctx context.Context, in NewSubmission) (SubmitResult, error) {
 	sub, err := s.store.Save(ctx, in)
 	if err != nil {
@@ -76,15 +75,15 @@ func (s *Service) GetSubmission(ctx context.Context, id string) (SubmissionDetai
 	case err == nil:
 		d.View.Report = &report
 	case IsKind(err, KindNotFound):
-		// отчёта ещё нет — PENDING, это не ошибка
+		// Сдача без отчёта получает состояние PENDING.
 	default:
 		d.ReportError = err
 	}
 	return d, nil
 }
 
-// AssignmentOverview — сводка по заданию: сдачи из storing + отчёты из analysis.
-// Если любой из сервисов недоступен, возвращается ошибка: неполная сводка вводила бы в заблуждение.
+// AssignmentOverview собирает сводку из сдач Store и актуальных отчётов Analysis.
+// Сбой любого из запросов завершает сценарий с ошибкой.
 func (s *Service) AssignmentOverview(ctx context.Context, assignmentID string) (projection.AssignmentOverview, error) {
 	subs, err := s.store.ListByAssignment(ctx, assignmentID)
 	if err != nil {
@@ -114,7 +113,7 @@ func (s *Service) OpenFile(ctx context.Context, fileID string) (File, error) {
 	return s.store.OpenFile(ctx, fileID)
 }
 
-// Health опрашивает зависимости; пустая строка — сервис жив.
+// Health возвращает «ok» или описание недоступности для каждого сервиса.
 func (s *Service) Health(ctx context.Context) map[string]string {
 	out := map[string]string{"gateway": "ok"}
 	for _, h := range s.health {

@@ -1,6 +1,6 @@
-// Package storeclient — адаптер порта app.ArtifactSource поверх HTTP API storing-service.
-// Все HTTP-детали (URL, коды ответа, таймауты) остаются здесь и переводятся
-// в ошибки порта app.ErrArtifactNotFound / app.ErrArtifactUnavailable.
+// Package storeclient реализует исходящий порт app.ArtifactSource поверх HTTP API Store.
+// Ответ 404 означает ErrArtifactNotFound. Сбой запроса, чтения или другой статус
+// ошибки Store отображается в ErrArtifactUnavailable.
 package storeclient
 
 import (

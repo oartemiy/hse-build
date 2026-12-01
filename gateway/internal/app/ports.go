@@ -1,8 +1,5 @@
-// Package app — сценарии gateway (оркестрация вызовов storing и analysis).
-//
-// Порты объявлены здесь; HTTP-клиенты в internal/adapters/secondary/clients — их адаптеры.
-// Сценарий не знает ни URL, ни multipart, ни кодов ответа: только модели представления
-// и типизированную ошибку ServiceError.
+// Package app описывает сценарии Gateway. Primary-адаптер вызывает UseCases,
+// а клиенты в internal/adapters/secondary/clients реализуют исходящие порты.
 package app
 
 import (
@@ -12,7 +9,7 @@ import (
 	"vyshbuild/gateway/internal/projection"
 )
 
-// UseCases — входной порт приложения для клиентских адаптеров.
+// UseCases — входной порт Gateway для primary-адаптера.
 type UseCases interface {
 	Submit(ctx context.Context, in NewSubmission) (SubmitResult, error)
 	Reanalyze(ctx context.Context, submissionID string) (projection.SubmissionView, error)
@@ -57,7 +54,7 @@ type Analyzer interface {
 	ListByAssignment(ctx context.Context, assignmentID string) ([]projection.Report, error)
 }
 
-// HealthChecker — всё, у чего можно спросить «жив?».
+// HealthChecker проверяет доступность внутреннего сервиса.
 type HealthChecker interface {
 	Name() string
 	Ping(ctx context.Context) error

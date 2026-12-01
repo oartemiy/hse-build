@@ -1,8 +1,5 @@
-// Package app — сценарии использования storing-service (application layer).
-//
-// Порты (интерфейсы) объявлены здесь, на стороне потребителя: сервис говорит,
-// что ему нужно, а адаптеры в internal/adapters/secondary это реализуют. Так зависимости
-// направлены внутрь: infra → app → domain, и никогда наоборот (Dependency Inversion).
+// Package app описывает сценарии Store. Primary-адаптер вызывает UseCases,
+// а адаптеры из internal/adapters/secondary реализуют исходящие порты.
 package app
 
 import (
@@ -13,7 +10,7 @@ import (
 	"vyshbuild/storing/internal/domain"
 )
 
-// UseCases — входной порт приложения для клиентских адаптеров.
+// UseCases — входной порт Store для primary-адаптера.
 type UseCases interface {
 	Submit(ctx context.Context, cmd SubmitCommand) (domain.Submission, error)
 	GetSubmission(ctx context.Context, id domain.ID) (domain.Submission, error)
@@ -32,7 +29,7 @@ type SubmissionRepository interface {
 	GetArtifact(ctx context.Context, id domain.ID) (domain.Artifact, error)
 }
 
-// BlobStorage хранит байты артефактов по ключу. Сейчас — локальный диск, завтра — S3.
+// BlobStorage сохраняет и выдаёт байты артефактов по доменному ID.
 // Open возвращает ошибку, совместимую с domain.ErrNotFound, если ключа нет.
 type BlobStorage interface {
 	Put(ctx context.Context, key domain.ID, r io.Reader) error

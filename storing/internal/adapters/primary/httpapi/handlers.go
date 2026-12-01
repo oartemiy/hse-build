@@ -1,7 +1,5 @@
-// Package httpapi — HTTP-адаптер (driving adapter) storing-service.
-//
-// Пакет переводит HTTP в команды приложения и результаты обратно в JSON.
-// Он зависит от app и domain, и работает с исходящими адаптерами через входной порт приложения.
+// Package httpapi — primary-адаптер Store. Разбирает загрузки и запросы по ID,
+// вызывает app.UseCases и возвращает метаданные или содержимое файла.
 package httpapi
 
 import (

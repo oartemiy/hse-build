@@ -1,9 +1,6 @@
-// Package jsonrepo — адаптер порта app.SubmissionRepository: метаданные хранятся
-// в одном JSON-файле на диске (переживает перезапуск контейнера через volume).
-//
-// Формат файла описан собственными record-типами: доменные структуры не получают
-// json-тегов и не зависят от того, как их сохраняют. Замена на SQLite/Postgres —
-// новый адаптер того же интерфейса, остальной код не меняется.
+// Package jsonrepo реализует исходящий порт app.SubmissionRepository.
+// Хранит метаданные сдач и артефактов в общем JSON-снимке Store. Имя файла
+// записывается в метаданные артефакта, а сдача хранит ссылку на него.
 package jsonrepo
 
 import (
@@ -77,6 +74,7 @@ func Open(path string) (*Repository, error) {
 	return r, nil
 }
 
+// Register назначает номер и записывает сдачу с метаданными артефакта под одной блокировкой.
 func (r *Repository) Register(_ context.Context, candidate domain.Submission) (domain.Submission, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

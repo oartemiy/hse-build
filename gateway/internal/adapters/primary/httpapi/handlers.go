@@ -1,5 +1,5 @@
-// Package httpapi — внешний HTTP API gateway (то, что описано в api/openapi.yaml).
-// Зависит только от app и domain; о внутренних сервисах ничего не знает.
+// Package httpapi — primary-адаптер Gateway. Обрабатывает запросы публичного
+// API и HTML-формы через app.UseCases.
 package httpapi
 
 import (
@@ -50,7 +50,7 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
-	// +1 МБ на поля формы и заголовки multipart поверх лимита на файл.
+	// Gateway ограничивает всё входящее multipart-тело. Добавляем 1 МиБ для полей и заголовков.
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxUploadBytes+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		var tooBig *http.MaxBytesError
@@ -82,7 +82,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Отправка из HTML-формы на главной — сразу показываем карточку.
+	// Браузер открывает карточку готового отчёта или сводку по заданию, пока отчёта нет.
 	if wantsHTML(r) {
 		target := "/assignments/" + res.View.Submission.AssignmentID + "/dashboard"
 		if res.View.Report != nil {

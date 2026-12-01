@@ -1,8 +1,4 @@
-// Package domain — доменная модель analysis-service: что такое «проект»,
-// какие бывают проверки, как из результатов проверок получается build report.
-//
-// Пакет чистый: никакого HTTP, zip, файлов и JSON. Всё, что приходит снаружи,
-// попадает сюда уже в виде доменных типов через адаптеры.
+// Package domain описывает снимок проекта, правила проверки и отчёты Analysis.
 package domain
 
 import "strings"
@@ -19,7 +15,7 @@ type SubmissionRef struct {
 	Attempt      int
 }
 
-// NewSubmissionRef проверяет обязательные поля задачи на анализ.
+// NewSubmissionRef разбирает UUID сдачи и файла и проверяет метаданные для анализа.
 func NewSubmissionRef(submissionID, fileID, filename, student, assignmentID string, attempt int) (SubmissionRef, error) {
 	subID, err := ParseID(strings.TrimSpace(submissionID))
 	if err != nil || subID == (ID{}) {

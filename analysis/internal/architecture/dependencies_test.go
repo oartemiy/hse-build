@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// Проверяем и ядро, и адаптеры: входной адаптер нельзя связать
-// с выходным в обход сценария приложения.
+// Проверяем направление импортов. Primary и secondary связываются через
+// порты приложения в composition root.
 func TestDependenciesPointInward(t *testing.T) {
 	const (
 		root   = ".."

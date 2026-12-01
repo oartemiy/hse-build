@@ -16,7 +16,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// statusFor — единственное место, где класс ошибки превращается в HTTP-код для клиента.
+// statusFor переводит тип ошибки приложения в HTTP-статус.
 func statusFor(err error) int {
 	var se *app.ServiceError
 	if !errors.As(err, &se) {

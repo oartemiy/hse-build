@@ -10,8 +10,8 @@ services:
       STORE_TIMEOUT: "30s"
       ANALYSIS_TIMEOUT: "15s"
       MAX_UPLOAD_MB: "25"
-    # Gateway стартует, даже если бизнес-сервисы ещё не готовы или упали:
-    # клиент в этом случае получает понятный 503/202, а не обрыв соединения.
+    # Compose запускает Gateway после старта контейнеров Store и Analysis.
+    # Готовность зависимостей Gateway проверяет через свой /health.
     depends_on:
       storing:
         condition: service_started
