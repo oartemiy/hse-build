@@ -2,6 +2,7 @@ package rules
 
 import (
 	"testing"
+	"time"
 
 	"vyshbuild/analysis/internal/domain"
 )
@@ -32,7 +33,7 @@ func resultOf(t *testing.T, checks []domain.CheckResult, name string) domain.Che
 }
 
 func status(checks []domain.CheckResult) domain.Status {
-	return domain.NewReport("r", domain.SubmissionRef{}, "", checks, domain.Report{}.CreatedAt).Status
+	return domain.NewReport("r", domain.SubmissionRef{}, "", checks, time.Time{}).Status()
 }
 
 func TestBuildChecker(t *testing.T) {

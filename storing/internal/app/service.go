@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"sync"
 
 	"vyshbuild/storing/internal/domain"
 )
@@ -22,12 +21,6 @@ type SubmitCommand struct {
 	Content      io.Reader
 }
 
-// SubmitResult — сохранённая сдача и её артефакт.
-type SubmitResult struct {
-	Submission domain.Submission
-	Artifact   domain.Artifact
-}
-
 // Download — артефакт и поток его байтов. Вызывающий обязан закрыть Content.
 type Download struct {
 	Artifact domain.Artifact
@@ -40,10 +33,6 @@ type Service struct {
 	blobs BlobStorage
 	ids   IDGenerator
 	clock Clock
-
-	// mu делает «посчитать попытки → сохранить» атомарным в пределах процесса,
-	// чтобы две одновременные сдачи не получили одинаковый номер попытки.
-	mu sync.Mutex
 }
 
 func NewService(repo SubmissionRepository, blobs BlobStorage, ids IDGenerator, clock Clock) *Service {
@@ -52,55 +41,48 @@ func NewService(repo SubmissionRepository, blobs BlobStorage, ids IDGenerator, c
 
 // Submit проверяет метаданные, сохраняет байты, считает размер и SHA-256
 // и регистрирует сдачу с очередным номером попытки.
-func (s *Service) Submit(ctx context.Context, cmd SubmitCommand) (SubmitResult, error) {
+func (s *Service) Submit(ctx context.Context, cmd SubmitCommand) (domain.Submission, error) {
 	// Сначала проверяем всё, что можно проверить без записи файла.
 	student, err := domain.NewStudent(cmd.Student)
 	if err != nil {
-		return SubmitResult{}, err
+		return domain.Submission{}, err
 	}
 	assignment, err := domain.NewAssignmentID(cmd.AssignmentID)
 	if err != nil {
-		return SubmitResult{}, err
+		return domain.Submission{}, err
 	}
 	if cmd.Content == nil {
-		return SubmitResult{}, &domain.ValidationError{Field: "file", Reason: "файл не передан"}
+		return domain.Submission{}, &domain.ValidationError{Field: "file", Reason: "файл не передан"}
 	}
 	if domain.SafeFilename(cmd.Filename) == "" {
-		return SubmitResult{}, &domain.ValidationError{Field: "file", Reason: "не указано имя файла"}
+		return domain.Submission{}, &domain.ValidationError{Field: "file", Reason: "не указано имя файла"}
 	}
 
 	fileID := s.ids.NewID()
 	hasher := sha256.New()
 	counter := &countingReader{r: io.TeeReader(cmd.Content, hasher)}
 	if err := s.blobs.Put(ctx, fileID, counter); err != nil {
-		return SubmitResult{}, fmt.Errorf("store artifact: %w", err)
+		return domain.Submission{}, fmt.Errorf("store artifact: %w", err)
 	}
 
 	now := s.clock.Now()
 	artifact, err := domain.NewArtifact(fileID, cmd.Filename, cmd.ContentType, counter.n, hex.EncodeToString(hasher.Sum(nil)), now)
 	if err != nil {
 		s.discard(fileID)
-		return SubmitResult{}, err
+		return domain.Submission{}, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	prev, err := s.repo.CountAttempts(ctx, student, assignment)
+	sub, err := domain.NewSubmission(s.ids.NewID(), student, assignment, artifact, now)
 	if err != nil {
 		s.discard(fileID)
-		return SubmitResult{}, fmt.Errorf("count attempts: %w", err)
+		return domain.Submission{}, err
 	}
-	sub, err := domain.NewSubmission(s.ids.NewID(), student, assignment, artifact, prev+1, now)
+	saved, err := s.repo.Register(ctx, sub)
 	if err != nil {
 		s.discard(fileID)
-		return SubmitResult{}, err
+		return domain.Submission{}, fmt.Errorf("save submission: %w", err)
 	}
-	if err := s.repo.Create(ctx, sub, artifact); err != nil {
-		s.discard(fileID)
-		return SubmitResult{}, fmt.Errorf("save submission: %w", err)
-	}
-	return SubmitResult{Submission: sub, Artifact: artifact}, nil
+	return saved, nil
 }
 
 func (s *Service) GetSubmission(ctx context.Context, id string) (domain.Submission, error) {

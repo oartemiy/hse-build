@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -38,19 +39,18 @@ type CheckResult struct {
 // Failed — провалена ли проверка, влияющая на итог.
 func (c CheckResult) Failed() bool { return !c.Passed && c.Severity == SeverityCritical }
 
-// Report — build report по одной сдаче. Создаётся только через NewReport,
-// поэтому статус всегда согласован с результатами проверок.
+// Report — неизменяемый результат одной проверки. Повторный анализ создаёт новый отчёт.
 type Report struct {
-	ID         string
-	Submission SubmissionRef
-	Status     Status
-	Language   Language
-	Checks     []CheckResult
-	CreatedAt  time.Time
+	id         string
+	submission SubmissionRef
+	status     Status
+	language   Language
+	checks     []CheckResult
+	createdAt  time.Time
 }
 
-// NewReport — политика «зелёного билда»: SUCCESS, если нет ни одного
-// проваленного критичного правила. Это бизнес-правило, поэтому оно здесь, а не в движке.
+// NewReport определяет статус по результатам: одна проваленная критичная проверка
+// делает отчёт красным.
 func NewReport(id string, sub SubmissionRef, lang Language, checks []CheckResult, now time.Time) Report {
 	status := StatusSuccess
 	for _, c := range checks {
@@ -59,18 +59,25 @@ func NewReport(id string, sub SubmissionRef, lang Language, checks []CheckResult
 			break
 		}
 	}
+	return RestoreReport(id, sub, status, lang, checks, now)
+}
+
+// RestoreReport восстанавливает исторический отчёт с сохранённым статусом.
+// Текущая политика применяется только при создании нового отчёта.
+func RestoreReport(id string, sub SubmissionRef, status Status, lang Language, checks []CheckResult, createdAt time.Time) Report {
 	return Report{
-		ID:         id,
-		Submission: sub,
-		Status:     status,
-		Language:   lang,
-		Checks:     append([]CheckResult(nil), checks...),
-		CreatedAt:  now.UTC(),
+		id: id, submission: sub, status: status, language: lang,
+		checks: slices.Clone(checks), createdAt: createdAt.UTC(),
 	}
 }
 
-// Success — «зелёный» ли билд.
-func (r Report) Success() bool { return r.Status == StatusSuccess }
+func (r Report) ID() string                { return r.id }
+func (r Report) Submission() SubmissionRef { return r.submission }
+func (r Report) Status() Status            { return r.status }
+func (r Report) Language() Language        { return r.language }
+func (r Report) Checks() []CheckResult     { return slices.Clone(r.checks) }
+func (r Report) CreatedAt() time.Time      { return r.createdAt }
+func (r Report) Success() bool             { return r.status == StatusSuccess }
 
 // LatestPerSubmission оставляет по одному (самому свежему) отчёту на сдачу —
 // после повторного анализа старые отчёты остаются в истории, но в сводку не идут.
@@ -78,15 +85,15 @@ func (r Report) Success() bool { return r.Status == StatusSuccess }
 func LatestPerSubmission(reports []Report) []Report {
 	latest := make(map[string]Report, len(reports))
 	for _, r := range reports {
-		cur, ok := latest[r.Submission.SubmissionID]
-		if !ok || r.CreatedAt.After(cur.CreatedAt) {
-			latest[r.Submission.SubmissionID] = r
+		cur, ok := latest[r.submission.SubmissionID]
+		if !ok || r.createdAt.After(cur.createdAt) {
+			latest[r.submission.SubmissionID] = r
 		}
 	}
 	out := make([]Report, 0, len(latest))
 	for _, r := range latest {
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	sort.Slice(out, func(i, j int) bool { return out[i].createdAt.Before(out[j].createdAt) })
 	return out
 }

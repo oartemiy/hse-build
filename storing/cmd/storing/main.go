@@ -15,12 +15,12 @@ import (
 	"syscall"
 	"time"
 
+	"vyshbuild/storing/internal/adapters/in/httpapi"
+	"vyshbuild/storing/internal/adapters/out/blob"
+	"vyshbuild/storing/internal/adapters/out/jsonrepo"
+	"vyshbuild/storing/internal/adapters/out/system"
 	"vyshbuild/storing/internal/app"
 	"vyshbuild/storing/internal/config"
-	"vyshbuild/storing/internal/infra/blob"
-	"vyshbuild/storing/internal/infra/jsonrepo"
-	"vyshbuild/storing/internal/infra/system"
-	"vyshbuild/storing/internal/transport/httpapi"
 )
 
 func main() {

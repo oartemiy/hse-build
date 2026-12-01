@@ -21,33 +21,37 @@ const (
 )
 
 // Student — кто сдаёт работу (value object).
-type Student string
+type Student struct{ name string }
+
+func (s Student) String() string { return s.name }
 
 // NewStudent нормализует и проверяет имя студента.
 func NewStudent(raw string) (Student, error) {
 	v := strings.TrimSpace(raw)
 	if err := validateText("student", v, MaxStudentLen); err != nil {
-		return "", err
+		return Student{}, err
 	}
-	return Student(v), nil
+	return Student{name: v}, nil
 }
 
 // AssignmentID — идентификатор задания: «hw-3», «ДЗ-1» (value object).
 // Используется в URL, поэтому допускаем только буквы, цифры, '-' и '_'.
-type AssignmentID string
+type AssignmentID struct{ value string }
+
+func (a AssignmentID) String() string { return a.value }
 
 // NewAssignmentID нормализует и проверяет идентификатор задания.
 func NewAssignmentID(raw string) (AssignmentID, error) {
 	v := strings.TrimSpace(raw)
 	if err := validateText("assignment_id", v, MaxAssignmentLen); err != nil {
-		return "", err
+		return AssignmentID{}, err
 	}
 	for _, r := range v {
 		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
-			return "", invalid("assignment_id", "допустимы только буквы, цифры, '-' и '_'")
+			return AssignmentID{}, invalid("assignment_id", "допустимы только буквы, цифры, '-' и '_'")
 		}
 	}
-	return AssignmentID(v), nil
+	return AssignmentID{value: v}, nil
 }
 
 // Artifact — метаданные сохранённого файла. Сами байты лежат в хранилище под ключом ID.
@@ -84,41 +88,52 @@ func NewArtifact(id, filename, contentType string, size int64, sha256 string, no
 	}, nil
 }
 
-// Submission — факт сдачи: кто, по какому заданию, когда, какой файл, какая попытка.
+// Submission — корень агрегата сдачи. Файл входит в агрегат своими
+// метаданными. Сами байты хранятся отдельно под ключом Artifact.ID.
 type Submission struct {
-	ID           string
-	Student      Student
-	AssignmentID AssignmentID
-	ArtifactID   string
-	Filename     string
-	Attempt      int // 1, 2, 3… в рамках пары (student, assignment)
-	CreatedAt    time.Time
+	id         string
+	student    Student
+	assignment AssignmentID
+	artifact   Artifact
+	attempt    int
+	createdAt  time.Time
 }
 
-// NewSubmission создаёт сдачу и проверяет её инварианты.
-// Student и AssignmentID уже проверены своими конструкторами.
-func NewSubmission(id string, student Student, assignment AssignmentID, a Artifact, attempt int, now time.Time) (Submission, error) {
+// NewSubmission создаёт новую сдачу до регистрации в репозитории.
+func NewSubmission(id string, student Student, assignment AssignmentID, artifact Artifact, now time.Time) (Submission, error) {
+	return RestoreSubmission(id, student, assignment, artifact, 1, now)
+}
+
+// RestoreSubmission собирает агрегат из сохранённых метаданных.
+func RestoreSubmission(id string, student Student, assignment AssignmentID, artifact Artifact, attempt int, createdAt time.Time) (Submission, error) {
 	switch {
 	case id == "":
 		return Submission{}, invalid("submission_id", "пустой идентификатор")
-	case student == "":
+	case student == (Student{}):
 		return Submission{}, invalid("student", "обязательное поле")
-	case assignment == "":
+	case assignment == (AssignmentID{}):
 		return Submission{}, invalid("assignment_id", "обязательное поле")
-	case a.ID == "":
+	case artifact.ID == "":
 		return Submission{}, invalid("file_id", "сдача без артефакта")
 	case attempt < 1:
 		return Submission{}, invalid("attempt", "номер попытки начинается с 1")
 	}
 	return Submission{
-		ID:           id,
-		Student:      student,
-		AssignmentID: assignment,
-		ArtifactID:   a.ID,
-		Filename:     a.Filename,
-		Attempt:      attempt,
-		CreatedAt:    now.UTC(),
+		id: id, student: student, assignment: assignment, artifact: artifact,
+		attempt: attempt, createdAt: createdAt.UTC(),
 	}, nil
+}
+
+func (s Submission) ID() string                 { return s.id }
+func (s Submission) Student() Student           { return s.student }
+func (s Submission) AssignmentID() AssignmentID { return s.assignment }
+func (s Submission) Artifact() Artifact         { return s.artifact }
+func (s Submission) Attempt() int               { return s.attempt }
+func (s Submission) CreatedAt() time.Time       { return s.createdAt }
+
+// NextAttemptAfter присваивает сдаче номер после последней попытки в её задании.
+func (s Submission) NextAttemptAfter(lastAttempt int) (Submission, error) {
+	return RestoreSubmission(s.id, s.student, s.assignment, s.artifact, lastAttempt+1, s.createdAt)
 }
 
 func validateText(field, v string, max int) error {

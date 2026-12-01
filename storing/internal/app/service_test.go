@@ -26,12 +26,24 @@ func newMemRepo() *memRepo {
 	return &memRepo{subs: map[string]domain.Submission{}, arts: map[string]domain.Artifact{}}
 }
 
-func (m *memRepo) Create(_ context.Context, s domain.Submission, a domain.Artifact) error {
+func (m *memRepo) Register(_ context.Context, candidate domain.Submission) (domain.Submission, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.subs[s.ID], m.arts[a.ID] = s, a
-	return nil
+	lastAttempt := 0
+	for _, s := range m.subs {
+		if s.Student() == candidate.Student() && s.AssignmentID() == candidate.AssignmentID() {
+			lastAttempt = max(lastAttempt, s.Attempt())
+		}
+	}
+	s, err := candidate.NextAttemptAfter(lastAttempt)
+	if err != nil {
+		return domain.Submission{}, err
+	}
+	a := s.Artifact()
+	m.subs[s.ID()], m.arts[a.ID] = s, a
+	return s, nil
 }
+
 func (m *memRepo) GetSubmission(_ context.Context, id string) (domain.Submission, error) {
 	s, ok := m.subs[id]
 	if !ok {
@@ -42,20 +54,11 @@ func (m *memRepo) GetSubmission(_ context.Context, id string) (domain.Submission
 func (m *memRepo) ListByAssignment(_ context.Context, a domain.AssignmentID) ([]domain.Submission, error) {
 	var out []domain.Submission
 	for _, s := range m.subs {
-		if s.AssignmentID == a {
+		if s.AssignmentID() == a {
 			out = append(out, s)
 		}
 	}
 	return out, nil
-}
-func (m *memRepo) CountAttempts(_ context.Context, st domain.Student, a domain.AssignmentID) (int, error) {
-	n := 0
-	for _, s := range m.subs {
-		if s.Student == st && s.AssignmentID == a {
-			n++
-		}
-	}
-	return n, nil
 }
 func (m *memRepo) GetArtifact(_ context.Context, id string) (domain.Artifact, error) {
 	a, ok := m.arts[id]
@@ -103,10 +106,11 @@ func TestSubmitStoresArtifactAndCountsAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Artifact.Size != 5 || first.Artifact.Filename != "proj.zip" || len(first.Artifact.SHA256) != 64 {
-		t.Fatalf("bad artifact: %+v", first.Artifact)
+	artifact := first.Artifact()
+	if artifact.Size != 5 || artifact.Filename != "proj.zip" || len(artifact.SHA256) != 64 {
+		t.Fatalf("bad artifact: %+v", artifact)
 	}
-	if string(blobs.data[first.Artifact.ID]) != "hello" {
+	if string(blobs.data[artifact.ID]) != "hello" {
 		t.Fatal("bytes must be stored")
 	}
 
@@ -115,8 +119,8 @@ func TestSubmitStoresArtifactAndCountsAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Submission.Attempt != 1 || second.Submission.Attempt != 2 {
-		t.Fatalf("attempts = %d, %d; want 1, 2", first.Submission.Attempt, second.Submission.Attempt)
+	if first.Attempt() != 1 || second.Attempt() != 2 {
+		t.Fatalf("attempts = %d, %d; want 1, 2", first.Attempt(), second.Attempt())
 	}
 }
 

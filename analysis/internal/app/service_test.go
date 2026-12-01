@@ -17,7 +17,7 @@ func (m *memRepo) Save(_ context.Context, r domain.Report) error {
 }
 func (m *memRepo) Get(_ context.Context, id string) (domain.Report, error) {
 	for _, r := range m.reports {
-		if r.ID == id {
+		if r.ID() == id {
 			return r, nil
 		}
 	}
@@ -26,7 +26,7 @@ func (m *memRepo) Get(_ context.Context, id string) (domain.Report, error) {
 func (m *memRepo) ListByAssignment(_ context.Context, a string) ([]domain.Report, error) {
 	var out []domain.Report
 	for _, r := range m.reports {
-		if r.Submission.AssignmentID == a {
+		if r.Submission().AssignmentID == a {
 			out = append(out, r)
 		}
 	}
@@ -35,7 +35,7 @@ func (m *memRepo) ListByAssignment(_ context.Context, a string) ([]domain.Report
 func (m *memRepo) ListBySubmission(_ context.Context, s string) ([]domain.Report, error) {
 	var out []domain.Report
 	for _, r := range m.reports {
-		if r.Submission.SubmissionID == s {
+		if r.Submission().SubmissionID == s {
 			out = append(out, r)
 		}
 	}
@@ -83,7 +83,7 @@ func TestAnalyzeSavesReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Status != domain.StatusFailed || len(repo.reports) != 1 {
+	if rep.Status() != domain.StatusFailed || len(repo.reports) != 1 {
 		t.Fatalf("empty file must give saved FAILED report, got %+v", rep)
 	}
 }
@@ -114,8 +114,8 @@ func TestLatestForSubmissionAfterReanalyze(t *testing.T) {
 	_, _ = svc.Analyze(ctx, cmd)
 	second, _ := svc.Analyze(ctx, cmd)
 	got, err := svc.LatestForSubmission(ctx, "s1")
-	if err != nil || got.ID != second.ID {
-		t.Fatalf("want latest report %s, got %s (%v)", second.ID, got.ID, err)
+	if err != nil || got.ID() != second.ID() {
+		t.Fatalf("want latest report %s, got %s (%v)", second.ID(), got.ID(), err)
 	}
 	list, _ := svc.ListByAssignment(ctx, "hw-3")
 	if len(list) != 1 {

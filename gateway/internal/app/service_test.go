@@ -6,51 +6,51 @@ import (
 	"strings"
 	"testing"
 
-	"vyshbuild/gateway/internal/domain"
+	"vyshbuild/gateway/internal/projection"
 )
 
 type fakeStore struct {
 	saveErr error
-	saved   []domain.Submission
+	saved   []projection.Submission
 }
 
-func (f *fakeStore) Save(_ context.Context, in NewSubmission) (domain.Submission, error) {
+func (f *fakeStore) Save(_ context.Context, in NewSubmission) (projection.Submission, error) {
 	if f.saveErr != nil {
-		return domain.Submission{}, f.saveErr
+		return projection.Submission{}, f.saveErr
 	}
-	s := domain.Submission{ID: "s1", Student: in.Student, AssignmentID: in.AssignmentID, FileID: "f1", Attempt: 1}
+	s := projection.Submission{ID: "s1", Student: in.Student, AssignmentID: in.AssignmentID, FileID: "f1", Attempt: 1}
 	f.saved = append(f.saved, s)
 	return s, nil
 }
-func (f *fakeStore) Get(context.Context, string) (domain.Submission, error) {
+func (f *fakeStore) Get(context.Context, string) (projection.Submission, error) {
 	if len(f.saved) == 0 {
-		return domain.Submission{}, &ServiceError{Service: "storing", Kind: KindNotFound}
+		return projection.Submission{}, &ServiceError{Service: "storing", Kind: KindNotFound}
 	}
 	return f.saved[0], nil
 }
-func (f *fakeStore) ListByAssignment(context.Context, string) ([]domain.Submission, error) {
+func (f *fakeStore) ListByAssignment(context.Context, string) ([]projection.Submission, error) {
 	return f.saved, nil
 }
 func (f *fakeStore) OpenFile(context.Context, string) (File, error) { return File{}, nil }
 
 type fakeAnalyzer struct{ err error }
 
-func (f fakeAnalyzer) Analyze(_ context.Context, s domain.Submission) (domain.Report, error) {
+func (f fakeAnalyzer) Analyze(_ context.Context, s projection.Submission) (projection.Report, error) {
 	if f.err != nil {
-		return domain.Report{}, f.err
+		return projection.Report{}, f.err
 	}
-	return domain.Report{ID: "r1", SubmissionID: s.ID, Status: domain.ReportSuccess}, nil
+	return projection.Report{ID: "r1", SubmissionID: s.ID, Status: projection.ReportSuccess}, nil
 }
-func (f fakeAnalyzer) GetReport(context.Context, string) (domain.Report, error) {
-	return domain.Report{}, f.err
+func (f fakeAnalyzer) GetReport(context.Context, string) (projection.Report, error) {
+	return projection.Report{}, f.err
 }
-func (f fakeAnalyzer) LatestReport(context.Context, string) (domain.Report, error) {
+func (f fakeAnalyzer) LatestReport(context.Context, string) (projection.Report, error) {
 	if f.err != nil {
-		return domain.Report{}, f.err
+		return projection.Report{}, f.err
 	}
-	return domain.Report{}, &ServiceError{Service: "analysis", Kind: KindNotFound}
+	return projection.Report{}, &ServiceError{Service: "analysis", Kind: KindNotFound}
 }
-func (f fakeAnalyzer) ListByAssignment(context.Context, string) ([]domain.Report, error) {
+func (f fakeAnalyzer) ListByAssignment(context.Context, string) ([]projection.Report, error) {
 	return nil, f.err
 }
 
@@ -63,7 +63,7 @@ func submission() NewSubmission {
 func TestSubmitHappyPath(t *testing.T) {
 	svc := NewService(&fakeStore{}, fakeAnalyzer{})
 	res, err := svc.Submit(context.Background(), submission())
-	if err != nil || res.AnalysisError != nil || res.View.State() != domain.BuildSuccess {
+	if err != nil || res.AnalysisError != nil || res.View.State() != projection.BuildSuccess {
 		t.Fatalf("unexpected result: %+v, %v", res, err)
 	}
 }
@@ -75,7 +75,7 @@ func TestSubmitAnalysisDownKeepsSubmission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("analysis failure must not fail submit: %v", err)
 	}
-	if res.View.State() != domain.BuildPending || !IsKind(res.AnalysisError, KindUnavailable) || len(store.saved) != 1 {
+	if res.View.State() != projection.BuildPending || !IsKind(res.AnalysisError, KindUnavailable) || len(store.saved) != 1 {
 		t.Fatalf("want saved pending submission, got %+v", res)
 	}
 }

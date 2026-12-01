@@ -62,50 +62,49 @@ Analysis получает от gateway только ссылку на сдачу
 и сам скачивает байты из storing: файл не гоняется через gateway дважды, а analysis
 можно вызвать повторно (reanalyze) без повторной загрузки.
 
-### Слои внутри сервиса (Ports & Adapters)
+### Контексты и доменные модели (DDD)
 
-Все три сервиса устроены одинаково, зависимости направлены **только внутрь**:
+- **Приём сдач в Store.** Агрегат `Submission` объединяет факт сдачи и метаданные
+  `Artifact`. `Student` и `AssignmentID` проверяются при создании. Номер попытки
+  относится к паре «студент, задание». Репозиторий читает последний номер, вызывает
+  `Submission.NextAttemptAfter` и записывает метаданные агрегата под одной
+  блокировкой. Байты артефакта хранятся отдельно. Если регистрация завершилась
+  ошибкой, сценарий удаляет уже записанный файл.
+- **Проверка работ в Analysis.** `Report` фиксирует результат одной проверки и
+  ссылается на сдачу через `SubmissionRef`. Доменный сервис `BuildChecker` оценивает
+  снимок `Project`, а `NewReport` определяет статус по результатам критичных проверок.
+  Повторный анализ создаёт новый отчёт. При чтении старого отчёта репозиторий
+  восстанавливает статус, зафиксированный на момент проверки.
+- **Выдача данных через Gateway.** Gateway вызывает Store и Analysis через порты
+  и собирает представления в `internal/projection`. Проекция сводки связывает сдачи
+  с отчётами и считает статусы по последней попытке каждого студента.
 
+### Гексагональная архитектура (Ports & Adapters)
+
+| Путь | Ответственность |
+|---|---|
+| `cmd/<svc>/main.go` | Создаёт реализации и связывает их через порты |
+| `internal/adapters/in/httpapi` | Преобразует HTTP-запросы в вызовы входного порта `app.UseCases` |
+| `internal/app` | Выполняет сценарии, определяет входной порт и исходящие порты |
+| `internal/domain` | Моделирует сдачи в Store и проверки в Analysis |
+| `internal/projection` | Собирает данные для клиентского API Gateway |
+| `internal/adapters/out` | Реализует исходящие порты для диска, JSON, HTTP, ZIP, часов и UUID |
+
+```text
+adapters/in ──▶ app ──▶ domain / projection
+                 ▲            ▲
+adapters/out ────┴────────────┘
 ```
-cmd/<svc>/main.go          composition root: создаёт адаптеры и связывает их через интерфейсы
-internal/transport/httpapi  входящий адаптер: HTTP ↔ команды app, DTO, коды ответов
-internal/infra/...          исходящие адаптеры: диск, JSON-хранилище, HTTP-клиенты, zip, uuid
-internal/app                use cases + порты (интерфейсы), которые им нужны
-internal/domain             сущности, value objects, инварианты, бизнес-правила
-```
 
-```
-transport ──▶ app ──▶ domain ◀── infra
-                 ▲                 │
-                 └── реализует ────┘   (infra реализует порты app)
-```
+Оба вида адаптеров используют интерфейсы приложения. Например, HTTP-обработчик
+вызывает `UseCases.Submit`, а сценарий обращается к `BlobStorage` и
+`SubmissionRepository`. Реализации передаются из `main`. HTTP- и JSON-форматы
+описываются собственными DTO и record-типами адаптеров. Клиенты Gateway переводят
+ответы соседних сервисов в свои проекции и ошибки приложения.
 
-* `domain` не импортирует ничего из `internal/` и никаких `net/http`, `encoding/json`,
-  `os`, `archive/*`. Это проверяет **архитектурный тест**
-  `internal/domain/arch_test.go` в каждом сервисе: если кто-то протащит в домен
-  HTTP или JSON, `go test` упадёт.
-* Порты (`SubmissionRepository`, `BlobStorage`, `ArtifactSource`, `ProjectInspector`,
-  `SubmissionStore`, `Analyzer`, `IDGenerator`, `Clock` и т. д.) объявлены в `app`, то есть
-  на стороне потребителя. Адаптеры в `infra` их реализуют. Хендлеры зависят
-  от интерфейса `UseCases`, а не от конкретного `*Service`.
-* Доменные типы без json-тегов. В JSON-хранилищах свои record-типы, в транспорте —
-  свои DTO, а маппинг в домен и обратно делается на границе.
-
-### Использованные паттерны
-
-| Паттерн | Где | Зачем |
-|---|---|---|
-| Hexagonal / Ports & Adapters, Dependency Inversion | все сервисы | домен и сценарии не знают про HTTP, диск, zip |
-| Composition Root | `cmd/*/main.go` | единственное место, которое знает конкретные реализации |
-| Repository | `app.SubmissionRepository`, `app.ReportRepository` → `infra/jsonrepo` | хранилище меняется (JSON → SQLite/Postgres) без правок app/domain |
-| Adapter / Anti-Corruption Layer | `gateway/internal/infra/clients`, `analysis/internal/infra/storeclient` | HTTP-коды и JSON внутренних сервисов переводятся в доменные типы и `ServiceError` |
-| Strategy | `domain.Rule`, `domain.LanguageProfile` | новая проверка или язык — новый тип, движок не меняется |
-| Domain Service | `domain.BuildChecker` | общие правила → определение языка → правила профиля |
-| Factory / конструкторы с инвариантами | `NewSubmission`, `NewStudent`, `NewAssignmentID`, `NewReport`, `NewSubmissionRef` | невалидную сущность нельзя создать; статус отчёта всегда согласован с проверками |
-| Value Object | `Student`, `AssignmentID` | валидация до записи файла на диск |
-| Facade + Orchestrator | `gateway/internal/app.Service` | сценарий «сохранить → проверить», склейка сводки |
-| DTO + Mapper | `transport/httpapi/dto.go`, `infra/*/dto.go`, record-типы | внешний контракт отделён от модели |
-| Middleware (Decorator над `http.Handler`) | `logRequests`, `recoverer` | логирование и защита от паники |
+`internal/architecture/dependencies_test.go` в каждом Go-модуле проверяет зависимости
+ядра и адаптеров. В частности, приложение не может импортировать адаптер, а входной
+адаптер не может обращаться к исходящему в обход приложения.
 
 ## User flow
 
@@ -256,7 +255,7 @@ docker compose stop storing    # сдача → 503 storing_unavailable
   * интерфейсы-порты лежали в инфраструктурных пакетах (`repository`, `filestore`), а сервисы
     зависели от конкретных `*storeclient.Client`, `*rules.Engine`, `*clients.StoreClient`. Теперь порты объявлены в `app`, а адаптеры их реализуют;
   * бизнес-логика жила в транспорте: валидация в `AnalyzeRequest.Validate()`, подсчёт успешных и проваленных в DTO.
-    Теперь валидация в доменных конструкторах, а сводка — в `domain.BuildOverview`;
+    Теперь валидация в доменных конструкторах, а сводка — в `projection.BuildOverview`;
   * итоговый статус отчёта вычислял инфраструктурный «движок правил», а правила
     получали сырые байты. Теперь политика зелёного билда в `domain.NewReport`, правила работают
     с доменным `Project`, а разбор zip вынесен в адаптер;

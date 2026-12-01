@@ -41,7 +41,7 @@ func TestNewStudent(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || string(got) != tt.want {
+			if err != nil || got.String() != tt.want {
 				t.Fatalf("got %q, %v; want %q", got, err, tt.want)
 			}
 		})
@@ -63,12 +63,14 @@ func TestNewAssignmentID(t *testing.T) {
 
 func TestNewSubmission(t *testing.T) {
 	a := validArtifact(t)
-	s, err := NewSubmission("s1", "ivanov", "hw-3", a, 1, now)
+	student, _ := NewStudent("ivanov")
+	assignment, _ := NewAssignmentID("hw-3")
+	s, err := NewSubmission("s1", student, assignment, a, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.ArtifactID != a.ID || s.Filename != a.Filename {
-		t.Fatal("submission must reference artifact")
+	if s.Artifact() != a {
+		t.Fatal("submission must include artifact metadata")
 	}
 
 	tests := []struct {
@@ -82,7 +84,7 @@ func TestNewSubmission(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewSubmission("s1", "ivanov", "hw-3", tt.artifact, tt.attempt, now)
+			_, err := RestoreSubmission("s1", student, assignment, tt.artifact, tt.attempt, now)
 			var ve *ValidationError
 			if !errors.As(err, &ve) || ve.Field != tt.wantField {
 				t.Fatalf("want error on %q, got %v", tt.wantField, err)

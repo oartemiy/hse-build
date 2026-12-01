@@ -4,19 +4,19 @@ import (
 	"context"
 	"log/slog"
 
-	"vyshbuild/gateway/internal/domain"
+	"vyshbuild/gateway/internal/projection"
 )
 
 // SubmitResult — итог сценария сдачи.
 type SubmitResult struct {
-	View          domain.SubmissionView
+	View          projection.SubmissionView
 	AnalysisError error // != nil, если сдача сохранена, но анализ не выполнен
 }
 
 // SubmissionDetails — сдача с актуальным отчётом; ReportError != nil,
 // если отчёт получить не удалось (analysis недоступен) — ответ деградирует, но не падает.
 type SubmissionDetails struct {
-	View        domain.SubmissionView
+	View        projection.SubmissionView
 	ReportError error
 }
 
@@ -39,7 +39,7 @@ func (s *Service) Submit(ctx context.Context, in NewSubmission) (SubmitResult, e
 	if err != nil {
 		return SubmitResult{}, err
 	}
-	res := SubmitResult{View: domain.SubmissionView{Submission: sub}}
+	res := SubmitResult{View: projection.SubmissionView{Submission: sub}}
 
 	report, err := s.analyzer.Analyze(ctx, sub)
 	if err != nil {
@@ -53,16 +53,16 @@ func (s *Service) Submit(ctx context.Context, in NewSubmission) (SubmitResult, e
 
 // Reanalyze повторно запускает анализ сохранённой сдачи (после падения analysis
 // или после изменения правил).
-func (s *Service) Reanalyze(ctx context.Context, submissionID string) (domain.SubmissionView, error) {
+func (s *Service) Reanalyze(ctx context.Context, submissionID string) (projection.SubmissionView, error) {
 	sub, err := s.store.Get(ctx, submissionID)
 	if err != nil {
-		return domain.SubmissionView{}, err
+		return projection.SubmissionView{}, err
 	}
 	report, err := s.analyzer.Analyze(ctx, sub)
 	if err != nil {
-		return domain.SubmissionView{}, err
+		return projection.SubmissionView{}, err
 	}
-	return domain.SubmissionView{Submission: sub, Report: &report}, nil
+	return projection.SubmissionView{Submission: sub, Report: &report}, nil
 }
 
 func (s *Service) GetSubmission(ctx context.Context, id string) (SubmissionDetails, error) {
@@ -70,7 +70,7 @@ func (s *Service) GetSubmission(ctx context.Context, id string) (SubmissionDetai
 	if err != nil {
 		return SubmissionDetails{}, err
 	}
-	d := SubmissionDetails{View: domain.SubmissionView{Submission: sub}}
+	d := SubmissionDetails{View: projection.SubmissionView{Submission: sub}}
 	report, err := s.analyzer.LatestReport(ctx, id)
 	switch {
 	case err == nil:
@@ -85,29 +85,29 @@ func (s *Service) GetSubmission(ctx context.Context, id string) (SubmissionDetai
 
 // AssignmentOverview — сводка по заданию: сдачи из storing + отчёты из analysis.
 // Если любой из сервисов недоступен, возвращается ошибка: неполная сводка вводила бы в заблуждение.
-func (s *Service) AssignmentOverview(ctx context.Context, assignmentID string) (domain.AssignmentOverview, error) {
+func (s *Service) AssignmentOverview(ctx context.Context, assignmentID string) (projection.AssignmentOverview, error) {
 	subs, err := s.store.ListByAssignment(ctx, assignmentID)
 	if err != nil {
-		return domain.AssignmentOverview{}, err
+		return projection.AssignmentOverview{}, err
 	}
 	reports, err := s.analyzer.ListByAssignment(ctx, assignmentID)
 	if err != nil {
-		return domain.AssignmentOverview{}, err
+		return projection.AssignmentOverview{}, err
 	}
-	return domain.BuildOverview(assignmentID, subs, reports), nil
+	return projection.BuildOverview(assignmentID, subs, reports), nil
 }
 
 // GetReport возвращает отчёт вместе со сдачей, к которой он относится.
-func (s *Service) GetReport(ctx context.Context, reportID string) (domain.SubmissionView, error) {
+func (s *Service) GetReport(ctx context.Context, reportID string) (projection.SubmissionView, error) {
 	report, err := s.analyzer.GetReport(ctx, reportID)
 	if err != nil {
-		return domain.SubmissionView{}, err
+		return projection.SubmissionView{}, err
 	}
 	sub, err := s.store.Get(ctx, report.SubmissionID)
 	if err != nil {
-		return domain.SubmissionView{}, err
+		return projection.SubmissionView{}, err
 	}
-	return domain.SubmissionView{Submission: sub, Report: &report}, nil
+	return projection.SubmissionView{Submission: sub, Report: &report}, nil
 }
 
 func (s *Service) OpenFile(ctx context.Context, fileID string) (File, error) {

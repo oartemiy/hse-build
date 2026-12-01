@@ -6,7 +6,7 @@ import (
 )
 
 // Доменные ошибки. Домен не знает, в какие коды ответа они превратятся:
-// это решает транспортный слой (internal/transport/httpapi).
+// это решает транспортный слой (internal/adapters/in/httpapi).
 var (
 	ErrNotFound   = errors.New("not found")
 	ErrValidation = errors.New("validation error")
