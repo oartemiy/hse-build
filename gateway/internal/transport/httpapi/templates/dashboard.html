@@ -1,0 +1,59 @@
+{{define "title"}}Задание {{.AssignmentID}}{{end}}
+{{define "content"}}
+<style>
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.2; }
+  .stat.ok b { color: var(--ok); } .stat.fail b { color: var(--fail); } .stat.pending b { color: var(--pending); }
+  .stat span { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+</style>
+<h1>Задание {{.AssignmentID}}</h1>
+<p class="muted">Статусы — по последней попытке каждого студента.</p>
+
+<div class="stats">
+  <div class="stat"><b>{{.Summary.Students}}</b><span>студентов</span></div>
+  <div class="stat ok"><b>{{.Summary.Succeeded}}</b><span>зелёный билд</span></div>
+  <div class="stat fail"><b>{{.Summary.Failed}}</b><span>красный билд</span></div>
+  <div class="stat pending"><b>{{.Summary.Pending}}</b><span>ждут проверки</span></div>
+  <div class="stat"><b>{{.Summary.Submissions}}</b><span>всего попыток</span></div>
+</div>
+
+<div class="panel">
+  <h2>Студенты</h2>
+  {{if .Students}}
+  <div class="table-wrap"><table>
+    <tr><th>Студент</th><th>Статус</th><th>Попыток</th><th>Хоть раз зелёный</th><th>Последняя сдача</th></tr>
+    {{range .Students}}
+    <tr>
+      <td>{{.Student}}</td>
+      <td><span class="badge {{statusClass .Latest.BuildStatus}}">{{.Latest.BuildStatus}}</span></td>
+      <td>{{.Attempts}}</td>
+      <td>{{if .EverSucceeded}}да{{else}}нет{{end}}</td>
+      <td>{{with .Latest}}{{if .Links.Card}}<a href="{{.Links.Card}}">{{.Filename}}</a>{{else}}{{.Filename}}{{end}}{{end}}</td>
+    </tr>
+    {{end}}
+  </table></div>
+  {{else}}<p class="muted">Сдач пока нет.</p>{{end}}
+</div>
+
+{{if .Submissions}}
+<div class="panel">
+  <h2>Все попытки</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Время</th><th>Студент</th><th>#</th><th>Файл</th><th>Язык</th><th>Статус</th></tr>
+    {{range .Submissions}}
+    <tr>
+      <td><code>{{.CreatedAt}}</code></td>
+      <td>{{.Student}}</td>
+      <td>{{.Attempt}}</td>
+      <td><a href="{{.Links.File}}">{{.Filename}}</a> <span class="muted">({{size .Size}})</span></td>
+      <td>{{with .Report}}{{.Language}}{{end}}</td>
+      <td>{{if .Links.Card}}<a href="{{.Links.Card}}"><span class="badge {{statusClass .BuildStatus}}">{{.BuildStatus}}</span></a>{{else}}<span class="badge pending">{{.BuildStatus}}</span>{{end}}</td>
+    </tr>
+    {{end}}
+  </table></div>
+</div>
+{{end}}
+<p class="muted">JSON: <a href="/assignments/{{.AssignmentID}}/reports">/assignments/{{.AssignmentID}}/reports</a></p>
+{{end}}

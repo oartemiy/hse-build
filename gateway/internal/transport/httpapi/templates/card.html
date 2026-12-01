@@ -1,0 +1,41 @@
+{{define "title"}}Билд: {{.Student}} — {{.AssignmentID}}{{end}}
+{{define "content"}}
+<style>
+  .checks li { list-style: none; padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 22px 1fr; gap: 6px; }
+  .checks li:last-child { border-bottom: none; }
+  .checks { margin: 0; padding: 0; }
+  .mark { font-weight: 700; }
+  .mark.ok { color: var(--ok); } .mark.fail { color: var(--fail); } .mark.warn { color: var(--warn); }
+  .sev { font-size: 11px; color: var(--muted); margin-left: 6px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+<h1>{{.Student}} — {{.AssignmentID}}</h1>
+<p class="muted">Попытка {{.Attempt}} · <span class="badge {{statusClass .BuildStatus}}">{{.BuildStatus}}</span>{{with .Report}}{{if .Language}} · {{.Language}}{{end}}{{end}}</p>
+
+<div class="panel">
+  <dl>
+    <dt>Файл</dt><dd><a href="{{.Links.File}}">{{.Filename}}</a> ({{size .Size}})</dd>
+    <dt>SHA-256</dt><dd><code>{{.SHA256}}</code></dd>
+    <dt>Сдано</dt><dd>{{.CreatedAt}}</dd>
+    {{with .Report}}<dt>Проверено</dt><dd>{{.CreatedAt}}</dd>{{end}}
+  </dl>
+</div>
+
+{{with .Report}}
+<div class="panel">
+  <ul class="checks">
+  {{range .Checks}}
+    <li>
+      {{if .Passed}}<span class="mark ok">✓</span>{{else if eq .Severity "critical"}}<span class="mark fail">✗</span>{{else}}<span class="mark warn">!</span>{{end}}
+      <span><b>{{.Name}}</b><span class="sev">{{.Severity}}</span><br>{{.Message}}</span>
+    </li>
+  {{end}}
+  </ul>
+</div>
+{{else}}
+<div class="panel">Отчёта пока нет: анализ не выполнялся. Запустите <code>POST {{.Links.Reanalyze}}</code>.</div>
+{{end}}
+
+<p><a href="{{.Links.Dashboard}}">← Все сдачи по заданию {{.AssignmentID}}</a></p>
+{{end}}

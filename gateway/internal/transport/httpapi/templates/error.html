@@ -1,0 +1,9 @@
+{{define "title"}}Ошибка{{end}}
+{{define "content"}}
+<h1>Не получилось</h1>
+<div class="panel">
+  <p>{{.Message}}</p>
+  <p class="muted"><code>{{.Error}}</code>{{if .Service}} · сервис: {{.Service}}{{end}}</p>
+</div>
+<p><a href="/">← На главную</a></p>
+{{end}}

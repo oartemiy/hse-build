@@ -1,0 +1,50 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{template "title" .}} · ВышBuild</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --panel: #ffffff; --text: #1d2228; --muted: #66707c; --line: #e2e5ea;
+      --ok: #1f8a4c; --ok-bg: #e3f4ea; --fail: #c4322b; --fail-bg: #fbe6e5;
+      --warn: #9a6400; --warn-bg: #fdf1d8; --pending: #5b6573; --pending-bg: #eceff3; --accent: #2f5fd0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171b; --panel: #1c2026; --text: #e6e9ed; --muted: #97a1ad; --line: #2c323a;
+        --ok: #4cc47f; --ok-bg: #173325; --fail: #f0716a; --fail-bg: #3a1d1c;
+        --warn: #e2b04a; --warn-bg: #3a2e14; --pending: #a6afba; --pending-bg: #2a3038; --accent: #7aa2ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header.top { border-bottom: 1px solid var(--line); background: var(--panel); }
+    header.top div { max-width: 960px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 16px; align-items: baseline; }
+    header.top a.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+    header.top span { color: var(--muted); font-size: 13px; }
+    main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+    a { color: var(--accent); }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .muted { color: var(--muted); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-top: 16px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+    .badge.ok { color: var(--ok); background: var(--ok-bg); }
+    .badge.fail { color: var(--fail); background: var(--fail-bg); }
+    .badge.pending { color: var(--pending); background: var(--pending-bg); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    .table-wrap { overflow-x: auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    input[type=text], input[type=file] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+    button { margin-top: 16px; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header class="top"><div><a class="brand" href="/">ВышBuild</a><span>Если зелёное — можно спать</span></div></header>
+  <main>{{template "content" .}}</main>
+</body>
+</html>{{end}}

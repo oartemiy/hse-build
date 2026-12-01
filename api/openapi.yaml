@@ -1,0 +1,301 @@
+openapi: 3.0.3
+info:
+  title: ВышBuild API Gateway
+  version: 1.0.0
+  description: |
+    Единая точка входа ВышBuild. Gateway синхронно вызывает storing-service
+    (хранение сдач и файлов) и analysis-service (проверка «на сборку»).
+
+    Ошибки всегда возвращаются в формате `Error`:
+    * `503 storing_unavailable` / `503 analysis_unavailable` — сервис недоступен;
+    * `400 validation_error` — неверные входные данные (поле в `field`);
+    * `404 not_found`, `413 file_too_large`, `502 upstream_error`.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: student
+    description: Сдача работ
+  - name: teacher
+    description: Отчёты и сводки
+  - name: system
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Статус gateway и зависимостей
+      responses:
+        "200":
+          description: Все сервисы доступны
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Хотя бы один сервис недоступен
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /submissions:
+    post:
+      tags: [student]
+      summary: Сдать работу (сохранить → проверить)
+      description: |
+        Gateway сохраняет файл в storing-service и сразу синхронно запускает анализ.
+        * `201` — сдача сохранена, отчёт готов;
+        * `202` — сдача сохранена, но analysis недоступен: `build_status = PENDING`,
+          проверку можно повторить через `links.reanalyze`;
+        * `503 storing_unavailable` — ничего не сохранено.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [student, assignment_id, file]
+              properties:
+                student: { type: string, example: "Иванов Иван", maxLength: 128 }
+                assignment_id: { type: string, example: "hw-3", pattern: "^[\\p{L}\\p{N}_-]+$", maxLength: 64 }
+                file: { type: string, format: binary, description: "zip-архив проекта или один файл исходного кода, до 25 МБ" }
+      responses:
+        "201":
+          description: Сдача сохранена и проверена
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionResult" }
+        "202":
+          description: Сдача сохранена, анализ не выполнен (analysis недоступен)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /submissions/{id}:
+    get:
+      tags: [student]
+      summary: Сдача и её актуальный отчёт
+      description: Если analysis недоступен, ответ 200 с `build_status = UNKNOWN` и `analysis_error`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /submissions/{id}/reanalyze:
+    post:
+      tags: [student]
+      summary: Повторно проверить сохранённую сдачу
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "201":
+          description: Создан новый отчёт
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /assignments/{id}/reports:
+    get:
+      tags: [teacher]
+      summary: Сводка по заданию
+      description: |
+        Все попытки по заданию с актуальными отчётами и итог по студентам.
+        Счётчики `succeeded/failed/pending` — по последней попытке каждого студента.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, example: hw-3 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Overview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /assignments/{id}/dashboard:
+    get:
+      tags: [teacher]
+      summary: HTML-дашборд по заданию
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, example: hw-3 }
+      responses:
+        "200":
+          description: HTML-страница
+          content:
+            text/html: { schema: { type: string } }
+
+  /reports/{id}:
+    get:
+      tags: [teacher]
+      summary: Отчёт по id (вместе со сдачей)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /reports/{id}/card:
+    get:
+      tags: [teacher]
+      summary: HTML-карточка билда
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: HTML-страница
+          content:
+            text/html: { schema: { type: string } }
+        "404":
+          description: Отчёт не найден (HTML)
+
+  /files/{id}:
+    get:
+      tags: [teacher]
+      summary: Скачать сданный файл
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Байты файла
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Неверные входные данные
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: validation_error, message: обязательное поле, service: storing, field: student }
+    NotFound:
+      description: Не найдено
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: not_found, message: объект не найден, service: storing }
+    TooLarge:
+      description: Файл слишком большой
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: Внутренний сервис недоступен
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: analysis_unavailable, message: сервис analysis недоступен или не ответил вовремя, service: analysis }
+
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string, example: storing_unavailable }
+        message: { type: string }
+        service: { type: string, enum: [storing, analysis] }
+        field: { type: string }
+
+    Health:
+      type: object
+      additionalProperties: { type: string }
+      example: { gateway: ok, storing: ok, analysis: "unavailable: …" }
+
+    Check:
+      type: object
+      properties:
+        name: { type: string, example: build_manifest }
+        passed: { type: boolean }
+        severity: { type: string, enum: [critical, warning, info] }
+        message: { type: string }
+
+    Report:
+      type: object
+      properties:
+        report_id: { type: string, format: uuid }
+        status: { type: string, enum: [SUCCESS, FAILED] }
+        success: { type: boolean }
+        language: { type: string, example: Go }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/Check" }
+        created_at: { type: string, format: date-time }
+
+    Links:
+      type: object
+      properties:
+        self: { type: string }
+        file: { type: string }
+        reanalyze: { type: string }
+        card: { type: string }
+        dashboard: { type: string }
+
+    Submission:
+      type: object
+      properties:
+        submission_id: { type: string, format: uuid }
+        student: { type: string }
+        assignment_id: { type: string }
+        attempt: { type: integer, example: 1 }
+        filename: { type: string }
+        file_id: { type: string, format: uuid }
+        size: { type: integer, format: int64 }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }
+        build_status: { type: string, enum: [SUCCESS, FAILED, PENDING, UNKNOWN] }
+        report: { $ref: "#/components/schemas/Report" }
+        links: { $ref: "#/components/schemas/Links" }
+
+    SubmissionResult:
+      allOf:
+        - $ref: "#/components/schemas/Submission"
+        - type: object
+          properties:
+            message: { type: string }
+            analysis_error: { $ref: "#/components/schemas/Error" }
+
+    Overview:
+      type: object
+      properties:
+        assignment_id: { type: string }
+        summary:
+          type: object
+          properties:
+            students: { type: integer }
+            submissions: { type: integer }
+            succeeded: { type: integer }
+            failed: { type: integer }
+            pending: { type: integer }
+        students:
+          type: array
+          items:
+            type: object
+            properties:
+              student: { type: string }
+              attempts: { type: integer }
+              ever_succeeded: { type: boolean }
+              latest: { $ref: "#/components/schemas/Submission" }
+        submissions:
+          type: array
+          items: { $ref: "#/components/schemas/Submission" }

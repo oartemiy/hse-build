@@ -1,0 +1,21 @@
+{{define "title"}}Сдать работу{{end}}
+{{define "content"}}
+<h1>Сдать работу на проверку</h1>
+<p class="muted">Zip-архив с проектом или один файл с исходным кодом. После загрузки сразу запускается проверка «на сборку».</p>
+<form class="panel" method="post" action="/submissions" enctype="multipart/form-data">
+  <label for="student">Студент</label>
+  <input type="text" id="student" name="student" placeholder="Иванов Иван" required>
+  <label for="assignment">Задание</label>
+  <input type="text" id="assignment" name="assignment_id" placeholder="hw-3" required>
+  <label for="file">Файл</label>
+  <input type="file" id="file" name="file" required>
+  <button type="submit">Отправить</button>
+</form>
+
+<form class="panel" onsubmit="location.href='/assignments/'+encodeURIComponent(this.a.value)+'/dashboard';return false;">
+  <label for="a">Сводка по заданию (для преподавателя)</label>
+  <input type="text" id="a" name="a" placeholder="hw-3" required>
+  <button type="submit">Открыть</button>
+</form>
+<p class="muted">API: Swagger UI на <a href="http://localhost:8090">localhost:8090</a>.</p>
+{{end}}

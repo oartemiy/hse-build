@@ -1,0 +1,66 @@
+services:
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      STORE_URL: "http://storing:8081"
+      ANALYSIS_URL: "http://analysis:8082"
+      STORE_TIMEOUT: "30s"
+      ANALYSIS_TIMEOUT: "15s"
+      MAX_UPLOAD_MB: "25"
+    # Gateway стартует, даже если бизнес-сервисы ещё не готовы или упали:
+    # клиент в этом случае получает понятный 503/202, а не обрыв соединения.
+    depends_on:
+      storing:
+        condition: service_started
+      analysis:
+        condition: service_started
+    restart: unless-stopped
+
+  storing:
+    build: ./storing
+    environment:
+      PORT: "8081"
+      DATA_DIR: "/data"
+      MAX_UPLOAD_MB: "25"
+    volumes:
+      - store-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  analysis:
+    build: ./analysis
+    environment:
+      PORT: "8082"
+      DATA_DIR: "/data"
+      STORE_URL: "http://storing:8081"
+      REQUEST_TIMEOUT: "10s"
+      MAX_ARTIFACT_MB: "25"
+      MAX_PROJECT_MB: "20"
+    volumes:
+      - analysis-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8082/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  swagger:
+    image: swaggerapi/swagger-ui:v5.17.14
+    ports:
+      - "8090:8080"
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+    volumes:
+      - ./api:/spec:ro
+
+volumes:
+  store-data:
+  analysis-data:
