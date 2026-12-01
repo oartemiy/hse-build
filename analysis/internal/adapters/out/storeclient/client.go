@@ -51,20 +51,3 @@ func (c *Client) Fetch(ctx context.Context, fileID domain.ID) ([]byte, error) {
 	}
 	return data, nil
 }
-
-// Ping проверяет доступность storing-service (для /health).
-func (c *Client) Ping(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/health", nil)
-	if err != nil {
-		return err
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return err
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("storing health returned %d", resp.StatusCode)
-	}
-	return nil
-}

@@ -20,7 +20,6 @@ type Severity string
 const (
 	SeverityCritical Severity = "critical" // провал → билд красный
 	SeverityWarning  Severity = "warning"  // провал → замечание, билд остаётся зелёным
-	SeverityInfo     Severity = "info"     // информационная строка в отчёте
 )
 
 // Language — определённый язык проекта.

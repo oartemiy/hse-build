@@ -25,7 +25,6 @@ type submissionRecord struct {
 	Student      string    `json:"student"`
 	AssignmentID string    `json:"assignment_id"`
 	ArtifactID   string    `json:"artifact_id"`
-	Filename     string    `json:"filename"`
 	Attempt      int       `json:"attempt"`
 	CreatedAt    time.Time `json:"created_at"`
 }
@@ -166,7 +165,7 @@ func toSubmissionRecord(s domain.Submission) submissionRecord {
 	a := s.Artifact()
 	return submissionRecord{
 		ID: s.ID().String(), Student: s.Student().String(), AssignmentID: s.AssignmentID().String(),
-		ArtifactID: a.ID.String(), Filename: a.Filename, Attempt: s.Attempt(), CreatedAt: s.CreatedAt(),
+		ArtifactID: a.ID.String(), Attempt: s.Attempt(), CreatedAt: s.CreatedAt(),
 	}
 }
 

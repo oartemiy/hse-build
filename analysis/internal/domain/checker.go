@@ -5,7 +5,6 @@ import "fmt"
 // Rule — одна проверка «на собираемость» (паттерн Strategy).
 // Новая проверка = новый тип, реализующий этот интерфейс; движок не меняется.
 type Rule interface {
-	Name() string
 	Check(p Project) CheckResult
 }
 
