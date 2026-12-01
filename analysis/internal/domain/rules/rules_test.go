@@ -33,7 +33,7 @@ func resultOf(t *testing.T, checks []domain.CheckResult, name string) domain.Che
 }
 
 func status(checks []domain.CheckResult) domain.Status {
-	return domain.NewReport("r", domain.SubmissionRef{}, "", checks, time.Time{}).Status()
+	return domain.NewReport(domain.NewID(), domain.SubmissionRef{}, "", checks, time.Time{}).Status()
 }
 
 func TestBuildChecker(t *testing.T) {

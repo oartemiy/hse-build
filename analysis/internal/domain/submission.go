@@ -11,8 +11,8 @@ import "strings"
 // Сама сдача принадлежит storing-service; здесь хранится только то,
 // что нужно отчёту и для выборок.
 type SubmissionRef struct {
-	SubmissionID string
-	FileID       string
+	SubmissionID ID
+	FileID       ID
 	Filename     string
 	Student      string
 	AssignmentID string
@@ -21,19 +21,23 @@ type SubmissionRef struct {
 
 // NewSubmissionRef проверяет обязательные поля задачи на анализ.
 func NewSubmissionRef(submissionID, fileID, filename, student, assignmentID string, attempt int) (SubmissionRef, error) {
+	subID, err := ParseID(strings.TrimSpace(submissionID))
+	if err != nil || subID == (ID{}) {
+		return SubmissionRef{}, &ValidationError{Field: "submission_id", Reason: "ожидается UUID сдачи"}
+	}
+	artifactID, err := ParseID(strings.TrimSpace(fileID))
+	if err != nil || artifactID == (ID{}) {
+		return SubmissionRef{}, &ValidationError{Field: "file_id", Reason: "ожидается UUID файла"}
+	}
 	ref := SubmissionRef{
-		SubmissionID: strings.TrimSpace(submissionID),
-		FileID:       strings.TrimSpace(fileID),
+		SubmissionID: subID,
+		FileID:       artifactID,
 		Filename:     strings.TrimSpace(filename),
 		Student:      strings.TrimSpace(student),
 		AssignmentID: strings.TrimSpace(assignmentID),
 		Attempt:      attempt,
 	}
 	switch {
-	case ref.SubmissionID == "":
-		return SubmissionRef{}, &ValidationError{Field: "submission_id", Reason: "обязательное поле"}
-	case ref.FileID == "":
-		return SubmissionRef{}, &ValidationError{Field: "file_id", Reason: "обязательное поле"}
 	case ref.AssignmentID == "":
 		return SubmissionRef{}, &ValidationError{Field: "assignment_id", Reason: "обязательное поле"}
 	case ref.Student == "":

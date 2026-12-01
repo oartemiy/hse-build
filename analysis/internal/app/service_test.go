@@ -15,7 +15,7 @@ func (m *memRepo) Save(_ context.Context, r domain.Report) error {
 	m.reports = append(m.reports, r)
 	return nil
 }
-func (m *memRepo) Get(_ context.Context, id string) (domain.Report, error) {
+func (m *memRepo) Get(_ context.Context, id domain.ID) (domain.Report, error) {
 	for _, r := range m.reports {
 		if r.ID() == id {
 			return r, nil
@@ -32,7 +32,7 @@ func (m *memRepo) ListByAssignment(_ context.Context, a string) ([]domain.Report
 	}
 	return out, nil
 }
-func (m *memRepo) ListBySubmission(_ context.Context, s string) ([]domain.Report, error) {
+func (m *memRepo) ListBySubmission(_ context.Context, s domain.ID) ([]domain.Report, error) {
 	var out []domain.Report
 	for _, r := range m.reports {
 		if r.Submission().SubmissionID == s {
@@ -47,7 +47,7 @@ type fakeSource struct {
 	err  error
 }
 
-func (f fakeSource) Fetch(context.Context, string) ([]byte, error) { return f.data, f.err }
+func (f fakeSource) Fetch(context.Context, domain.ID) ([]byte, error) { return f.data, f.err }
 
 type plainInspector struct{}
 
@@ -62,20 +62,20 @@ func (sizeChecker) Check(p domain.Project) (domain.Language, []domain.CheckResul
 	return "", []domain.CheckResult{{Name: "non_empty", Passed: p.Size > 0, Severity: domain.SeverityCritical}}
 }
 
-type ids struct{ n int }
-
-func (i *ids) NewID() string { i.n++; return string(rune('a' + i.n)) }
-
 type tickingClock struct{ t time.Time }
 
 func (c *tickingClock) Now() time.Time { c.t = c.t.Add(time.Second); return c.t }
 
 func newSvc(src ArtifactSource) (*Service, *memRepo) {
 	repo := &memRepo{}
-	return NewService(repo, src, plainInspector{}, sizeChecker{}, &ids{}, &tickingClock{}), repo
+	return NewService(repo, src, plainInspector{}, sizeChecker{}, &tickingClock{}), repo
 }
 
-var cmd = AnalyzeCommand{SubmissionID: "s1", FileID: "f1", Filename: "a.py", Student: "ivanov", AssignmentID: "hw-3", Attempt: 1}
+var submissionID = domain.NewID()
+var cmd = AnalyzeCommand{
+	SubmissionID: submissionID.String(), FileID: domain.NewID().String(),
+	Filename: "a.py", Student: "ivanov", AssignmentID: "hw-3", Attempt: 1,
+}
 
 func TestAnalyzeSavesReport(t *testing.T) {
 	svc, repo := newSvc(fakeSource{data: nil})
@@ -113,7 +113,7 @@ func TestLatestForSubmissionAfterReanalyze(t *testing.T) {
 	ctx := context.Background()
 	_, _ = svc.Analyze(ctx, cmd)
 	second, _ := svc.Analyze(ctx, cmd)
-	got, err := svc.LatestForSubmission(ctx, "s1")
+	got, err := svc.LatestForSubmission(ctx, submissionID)
 	if err != nil || got.ID() != second.ID() {
 		t.Fatalf("want latest report %s, got %s (%v)", second.ID(), got.ID(), err)
 	}

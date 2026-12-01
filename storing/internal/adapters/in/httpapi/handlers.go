@@ -78,7 +78,11 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
-	d, err := h.uc.OpenArtifact(r.Context(), r.PathValue("id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.uc.OpenArtifact(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -93,12 +97,16 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Artifact-Sha256", a.SHA256)
 	w.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(w, d.Content); err != nil {
-		slog.Warn("download interrupted", "file_id", a.ID, "err", err)
+		slog.Warn("download interrupted", "file_id", a.ID.String(), "err", err)
 	}
 }
 
 func (h *Handler) artifactMeta(w http.ResponseWriter, r *http.Request) {
-	a, err := h.uc.GetArtifact(r.Context(), r.PathValue("id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	a, err := h.uc.GetArtifact(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -107,7 +115,11 @@ func (h *Handler) artifactMeta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getSubmission(w http.ResponseWriter, r *http.Request) {
-	s, err := h.uc.GetSubmission(r.Context(), r.PathValue("id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	s, err := h.uc.GetSubmission(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -135,4 +147,13 @@ func badMultipart(err error) error {
 		return err
 	}
 	return &domain.ValidationError{Field: FieldFile, Reason: "ожидается multipart/form-data с полями student, assignment_id, file"}
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (domain.ID, bool) {
+	id, err := domain.ParseID(r.PathValue("id"))
+	if err != nil {
+		writeError(w, r, domain.ErrNotFound)
+		return domain.ID{}, false
+	}
+	return id, true
 }

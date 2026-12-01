@@ -70,9 +70,9 @@ func newReportResponse(r domain.Report) ReportResponse {
 	}
 	s := r.Submission()
 	return ReportResponse{
-		ReportID:     r.ID(),
-		SubmissionID: s.SubmissionID,
-		FileID:       s.FileID,
+		ReportID:     r.ID().String(),
+		SubmissionID: s.SubmissionID.String(),
+		FileID:       s.FileID.String(),
 		Filename:     s.Filename,
 		Student:      s.Student,
 		AssignmentID: s.AssignmentID,

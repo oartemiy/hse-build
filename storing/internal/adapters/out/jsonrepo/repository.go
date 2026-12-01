@@ -93,20 +93,20 @@ func (r *Repository) Register(_ context.Context, candidate domain.Submission) (d
 		return domain.Submission{}, err
 	}
 	a := s.Artifact()
-	r.data.Submissions[s.ID()] = toSubmissionRecord(s)
-	r.data.Artifacts[a.ID] = toArtifactRecord(a)
+	r.data.Submissions[s.ID().String()] = toSubmissionRecord(s)
+	r.data.Artifacts[a.ID.String()] = toArtifactRecord(a)
 	if err := r.flush(); err != nil {
-		delete(r.data.Submissions, s.ID())
-		delete(r.data.Artifacts, a.ID)
+		delete(r.data.Submissions, s.ID().String())
+		delete(r.data.Artifacts, a.ID.String())
 		return domain.Submission{}, err
 	}
 	return s, nil
 }
 
-func (r *Repository) GetSubmission(_ context.Context, id string) (domain.Submission, error) {
+func (r *Repository) GetSubmission(_ context.Context, id domain.ID) (domain.Submission, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	rec, ok := r.data.Submissions[id]
+	rec, ok := r.data.Submissions[id.String()]
 	if !ok {
 		return domain.Submission{}, fmt.Errorf("submission %s: %w", id, domain.ErrNotFound)
 	}
@@ -137,14 +137,14 @@ func (r *Repository) ListByAssignment(_ context.Context, assignment domain.Assig
 	return out, nil
 }
 
-func (r *Repository) GetArtifact(_ context.Context, id string) (domain.Artifact, error) {
+func (r *Repository) GetArtifact(_ context.Context, id domain.ID) (domain.Artifact, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	rec, ok := r.data.Artifacts[id]
+	rec, ok := r.data.Artifacts[id.String()]
 	if !ok {
 		return domain.Artifact{}, fmt.Errorf("artifact %s: %w", id, domain.ErrNotFound)
 	}
-	return rec.toDomain(), nil
+	return rec.toDomain()
 }
 
 // flush атомарно перезаписывает файл: tmp → rename. Вызывается под r.mu.
@@ -165,8 +165,8 @@ func (r *Repository) flush() error {
 func toSubmissionRecord(s domain.Submission) submissionRecord {
 	a := s.Artifact()
 	return submissionRecord{
-		ID: s.ID(), Student: s.Student().String(), AssignmentID: s.AssignmentID().String(),
-		ArtifactID: a.ID, Filename: a.Filename, Attempt: s.Attempt(), CreatedAt: s.CreatedAt(),
+		ID: s.ID().String(), Student: s.Student().String(), AssignmentID: s.AssignmentID().String(),
+		ArtifactID: a.ID.String(), Filename: a.Filename, Attempt: s.Attempt(), CreatedAt: s.CreatedAt(),
 	}
 }
 
@@ -184,19 +184,31 @@ func (r *Repository) toSubmission(rec submissionRecord) (domain.Submission, erro
 	if err != nil {
 		return domain.Submission{}, err
 	}
-	return domain.RestoreSubmission(rec.ID, student, assignment, artifact.toDomain(), rec.Attempt, rec.CreatedAt)
+	id, err := domain.ParseID(rec.ID)
+	if err != nil {
+		return domain.Submission{}, fmt.Errorf("invalid stored submission ID %q: %w", rec.ID, err)
+	}
+	a, err := artifact.toDomain()
+	if err != nil {
+		return domain.Submission{}, err
+	}
+	return domain.RestoreSubmission(id, student, assignment, a, rec.Attempt, rec.CreatedAt)
 }
 
 func toArtifactRecord(a domain.Artifact) artifactRecord {
 	return artifactRecord{
-		ID: a.ID, Filename: a.Filename, ContentType: a.ContentType,
+		ID: a.ID.String(), Filename: a.Filename, ContentType: a.ContentType,
 		Size: a.Size, SHA256: a.SHA256, CreatedAt: a.CreatedAt,
 	}
 }
 
-func (r artifactRecord) toDomain() domain.Artifact {
-	return domain.Artifact{
-		ID: r.ID, Filename: r.Filename, ContentType: r.ContentType,
-		Size: r.Size, SHA256: r.SHA256, CreatedAt: r.CreatedAt,
+func (r artifactRecord) toDomain() (domain.Artifact, error) {
+	id, err := domain.ParseID(r.ID)
+	if err != nil {
+		return domain.Artifact{}, fmt.Errorf("invalid stored artifact ID %q: %w", r.ID, err)
 	}
+	return domain.Artifact{
+		ID: id, Filename: r.Filename, ContentType: r.ContentType,
+		Size: r.Size, SHA256: r.SHA256, CreatedAt: r.CreatedAt,
+	}, nil
 }

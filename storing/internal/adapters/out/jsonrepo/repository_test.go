@@ -2,7 +2,6 @@ package jsonrepo
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -15,8 +14,8 @@ import (
 func TestRegisterContinuesAttemptsFromExistingSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "submissions.json")
 	const legacy = `{
-	  "submissions": {"s1": {"id":"s1","student":"Иванов","assignment_id":"ДЗ-3","artifact_id":"f1","filename":"hw.zip","attempt":1,"created_at":"2026-11-20T10:00:00Z"}},
-	  "artifacts": {"f1": {"id":"f1","filename":"hw.zip","content_type":"application/zip","size":10,"sha256":"abc","created_at":"2026-11-20T10:00:00Z"}}
+	  "submissions": {"019ab000-0000-7000-8000-000000000001": {"id":"019ab000-0000-7000-8000-000000000001","student":"Иванов","assignment_id":"ДЗ-3","artifact_id":"019ab000-0000-7000-8000-000000000002","filename":"hw.zip","attempt":1,"created_at":"2026-11-20T10:00:00Z"}},
+	  "artifacts": {"019ab000-0000-7000-8000-000000000002": {"id":"019ab000-0000-7000-8000-000000000002","filename":"hw.zip","content_type":"application/zip","size":10,"sha256":"abc","created_at":"2026-11-20T10:00:00Z"}}
 	}`
 	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
@@ -37,12 +36,12 @@ func TestRegisterContinuesAttemptsFromExistingSnapshot(t *testing.T) {
 	createdAt := time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC)
 	const concurrent = 8
 	var registrations sync.WaitGroup
-	for i := 2; i <= concurrent+1; i++ {
-		artifact, err := domain.NewArtifact(fmt.Sprintf("f%d", i), "work.zip", "application/zip", 12, "def", createdAt)
+	for range concurrent {
+		artifact, err := domain.NewArtifact(domain.NewID(), "work.zip", "application/zip", 12, "def", createdAt)
 		if err != nil {
 			t.Fatal(err)
 		}
-		candidate, err := domain.NewSubmission(fmt.Sprintf("s%d", i), student, assignment, artifact, createdAt)
+		candidate, err := domain.NewSubmission(domain.NewID(), student, assignment, artifact, createdAt)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +73,7 @@ func TestRegisterContinuesAttemptsFromExistingSnapshot(t *testing.T) {
 			t.Errorf("artifact did not round-trip for %s: %+v (%v)", submission.ID(), a, err)
 		}
 	}
-	if list[0].ID() != "s1" || list[0].Artifact().SHA256 != "abc" {
+	if list[0].ID().String() != "019ab000-0000-7000-8000-000000000001" || list[0].Artifact().SHA256 != "abc" {
 		t.Errorf("existing submission changed: %+v", list[0])
 	}
 }

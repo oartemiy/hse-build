@@ -31,12 +31,11 @@ type Download struct {
 type Service struct {
 	repo  SubmissionRepository
 	blobs BlobStorage
-	ids   IDGenerator
 	clock Clock
 }
 
-func NewService(repo SubmissionRepository, blobs BlobStorage, ids IDGenerator, clock Clock) *Service {
-	return &Service{repo: repo, blobs: blobs, ids: ids, clock: clock}
+func NewService(repo SubmissionRepository, blobs BlobStorage, clock Clock) *Service {
+	return &Service{repo: repo, blobs: blobs, clock: clock}
 }
 
 // Submit проверяет метаданные, сохраняет байты, считает размер и SHA-256
@@ -58,7 +57,7 @@ func (s *Service) Submit(ctx context.Context, cmd SubmitCommand) (domain.Submiss
 		return domain.Submission{}, &domain.ValidationError{Field: "file", Reason: "не указано имя файла"}
 	}
 
-	fileID := s.ids.NewID()
+	fileID := domain.NewID()
 	hasher := sha256.New()
 	counter := &countingReader{r: io.TeeReader(cmd.Content, hasher)}
 	if err := s.blobs.Put(ctx, fileID, counter); err != nil {
@@ -72,7 +71,7 @@ func (s *Service) Submit(ctx context.Context, cmd SubmitCommand) (domain.Submiss
 		return domain.Submission{}, err
 	}
 
-	sub, err := domain.NewSubmission(s.ids.NewID(), student, assignment, artifact, now)
+	sub, err := domain.NewSubmission(domain.NewID(), student, assignment, artifact, now)
 	if err != nil {
 		s.discard(fileID)
 		return domain.Submission{}, err
@@ -85,7 +84,7 @@ func (s *Service) Submit(ctx context.Context, cmd SubmitCommand) (domain.Submiss
 	return saved, nil
 }
 
-func (s *Service) GetSubmission(ctx context.Context, id string) (domain.Submission, error) {
+func (s *Service) GetSubmission(ctx context.Context, id domain.ID) (domain.Submission, error) {
 	return s.repo.GetSubmission(ctx, id)
 }
 
@@ -97,12 +96,12 @@ func (s *Service) ListSubmissions(ctx context.Context, assignmentID string) ([]d
 	return s.repo.ListByAssignment(ctx, assignment)
 }
 
-func (s *Service) GetArtifact(ctx context.Context, id string) (domain.Artifact, error) {
+func (s *Service) GetArtifact(ctx context.Context, id domain.ID) (domain.Artifact, error) {
 	return s.repo.GetArtifact(ctx, id)
 }
 
 // OpenArtifact возвращает метаданные и поток байтов артефакта.
-func (s *Service) OpenArtifact(ctx context.Context, id string) (Download, error) {
+func (s *Service) OpenArtifact(ctx context.Context, id domain.ID) (Download, error) {
 	a, err := s.repo.GetArtifact(ctx, id)
 	if err != nil {
 		return Download{}, err
@@ -116,9 +115,9 @@ func (s *Service) OpenArtifact(ctx context.Context, id string) (Download, error)
 
 // discard удаляет байты, для которых не удалось сохранить метаданные,
 // чтобы на диске не копились «осиротевшие» файлы.
-func (s *Service) discard(fileID string) {
+func (s *Service) discard(fileID domain.ID) {
 	if err := s.blobs.Delete(context.Background(), fileID); err != nil {
-		slog.Warn("discard orphan artifact", "file_id", fileID, "err", err)
+		slog.Warn("discard orphan artifact", "file_id", fileID.String(), "err", err)
 	}
 }
 

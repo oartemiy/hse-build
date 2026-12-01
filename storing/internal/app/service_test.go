@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -18,12 +17,12 @@ import (
 
 type memRepo struct {
 	mu   sync.Mutex
-	subs map[string]domain.Submission
-	arts map[string]domain.Artifact
+	subs map[domain.ID]domain.Submission
+	arts map[domain.ID]domain.Artifact
 }
 
 func newMemRepo() *memRepo {
-	return &memRepo{subs: map[string]domain.Submission{}, arts: map[string]domain.Artifact{}}
+	return &memRepo{subs: map[domain.ID]domain.Submission{}, arts: map[domain.ID]domain.Artifact{}}
 }
 
 func (m *memRepo) Register(_ context.Context, candidate domain.Submission) (domain.Submission, error) {
@@ -44,7 +43,7 @@ func (m *memRepo) Register(_ context.Context, candidate domain.Submission) (doma
 	return s, nil
 }
 
-func (m *memRepo) GetSubmission(_ context.Context, id string) (domain.Submission, error) {
+func (m *memRepo) GetSubmission(_ context.Context, id domain.ID) (domain.Submission, error) {
 	s, ok := m.subs[id]
 	if !ok {
 		return s, domain.ErrNotFound
@@ -60,7 +59,7 @@ func (m *memRepo) ListByAssignment(_ context.Context, a domain.AssignmentID) ([]
 	}
 	return out, nil
 }
-func (m *memRepo) GetArtifact(_ context.Context, id string) (domain.Artifact, error) {
+func (m *memRepo) GetArtifact(_ context.Context, id domain.ID) (domain.Artifact, error) {
 	a, ok := m.arts[id]
 	if !ok {
 		return a, domain.ErrNotFound
@@ -68,33 +67,29 @@ func (m *memRepo) GetArtifact(_ context.Context, id string) (domain.Artifact, er
 	return a, nil
 }
 
-type memBlobs struct{ data map[string][]byte }
+type memBlobs struct{ data map[domain.ID][]byte }
 
-func (b *memBlobs) Put(_ context.Context, k string, r io.Reader) error {
+func (b *memBlobs) Put(_ context.Context, k domain.ID, r io.Reader) error {
 	buf, err := io.ReadAll(r)
 	b.data[k] = buf
 	return err
 }
-func (b *memBlobs) Open(_ context.Context, k string) (io.ReadCloser, error) {
+func (b *memBlobs) Open(_ context.Context, k domain.ID) (io.ReadCloser, error) {
 	d, ok := b.data[k]
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
 	return io.NopCloser(bytes.NewReader(d)), nil
 }
-func (b *memBlobs) Delete(_ context.Context, k string) error { delete(b.data, k); return nil }
-
-type seqIDs struct{ n int }
-
-func (s *seqIDs) NewID() string { s.n++; return fmt.Sprintf("id-%d", s.n) }
+func (b *memBlobs) Delete(_ context.Context, k domain.ID) error { delete(b.data, k); return nil }
 
 type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) }
 
 func newTestService() (*Service, *memBlobs) {
-	blobs := &memBlobs{data: map[string][]byte{}}
-	return NewService(newMemRepo(), blobs, &seqIDs{}, fixedClock{}), blobs
+	blobs := &memBlobs{data: map[domain.ID][]byte{}}
+	return NewService(newMemRepo(), blobs, fixedClock{}), blobs
 }
 
 func TestSubmitStoresArtifactAndCountsAttempts(t *testing.T) {
@@ -137,7 +132,7 @@ func TestSubmitValidatesBeforeWritingFile(t *testing.T) {
 
 func TestOpenArtifactNotFound(t *testing.T) {
 	svc, _ := newTestService()
-	if _, err := svc.OpenArtifact(context.Background(), "nope"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := svc.OpenArtifact(context.Background(), domain.NewID()); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("want ErrNotFound, got %v", err)
 	}
 }

@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"time"
 
 	"vyshbuild/analysis/internal/app"
+	"vyshbuild/analysis/internal/domain"
 )
 
 type Client struct {
@@ -24,8 +24,8 @@ func New(baseURL string, timeout time.Duration, maxBytes int64) *Client {
 	return &Client{baseURL: baseURL, http: &http.Client{Timeout: timeout}, maxBytes: maxBytes}
 }
 
-func (c *Client) Fetch(ctx context.Context, fileID string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/files/"+url.PathEscape(fileID), nil)
+func (c *Client) Fetch(ctx context.Context, fileID domain.ID) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/files/"+fileID.String(), nil)
 	if err != nil {
 		return nil, err
 	}

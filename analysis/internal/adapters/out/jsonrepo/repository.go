@@ -66,42 +66,46 @@ func Open(path string) (*Repository, error) {
 func (r *Repository) Save(_ context.Context, rep domain.Report) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.reports[rep.ID()] = toRecord(rep)
+	r.reports[rep.ID().String()] = toRecord(rep)
 	if err := r.flush(); err != nil {
-		delete(r.reports, rep.ID())
+		delete(r.reports, rep.ID().String())
 		return err
 	}
 	return nil
 }
 
-func (r *Repository) Get(_ context.Context, id string) (domain.Report, error) {
+func (r *Repository) Get(_ context.Context, id domain.ID) (domain.Report, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	rec, ok := r.reports[id]
+	rec, ok := r.reports[id.String()]
 	if !ok {
 		return domain.Report{}, fmt.Errorf("report %s: %w", id, domain.ErrNotFound)
 	}
-	return rec.toDomain(), nil
+	return rec.toDomain()
 }
 
 func (r *Repository) ListByAssignment(_ context.Context, assignmentID string) ([]domain.Report, error) {
-	return r.filter(func(rec reportRecord) bool { return rec.AssignmentID == assignmentID }), nil
+	return r.filter(func(rec reportRecord) bool { return rec.AssignmentID == assignmentID })
 }
 
-func (r *Repository) ListBySubmission(_ context.Context, submissionID string) ([]domain.Report, error) {
-	return r.filter(func(rec reportRecord) bool { return rec.SubmissionID == submissionID }), nil
+func (r *Repository) ListBySubmission(_ context.Context, submissionID domain.ID) ([]domain.Report, error) {
+	return r.filter(func(rec reportRecord) bool { return rec.SubmissionID == submissionID.String() })
 }
 
-func (r *Repository) filter(keep func(reportRecord) bool) []domain.Report {
+func (r *Repository) filter(keep func(reportRecord) bool) ([]domain.Report, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]domain.Report, 0)
 	for _, rec := range r.reports {
 		if keep(rec) {
-			out = append(out, rec.toDomain())
+			report, err := rec.toDomain()
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, report)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func (r *Repository) flush() error {
@@ -124,7 +128,7 @@ func toRecord(rep domain.Report) reportRecord {
 	}
 	s := rep.Submission()
 	return reportRecord{
-		ID: rep.ID(), SubmissionID: s.SubmissionID, FileID: s.FileID, Filename: s.Filename,
+		ID: rep.ID().String(), SubmissionID: s.SubmissionID.String(), FileID: s.FileID.String(), Filename: s.Filename,
 		Student: s.Student, AssignmentID: s.AssignmentID, Attempt: s.Attempt,
 		Status: string(rep.Status()), Language: string(rep.Language()), Checks: checks, CreatedAt: rep.CreatedAt(),
 	}
@@ -132,14 +136,26 @@ func toRecord(rep domain.Report) reportRecord {
 
 // toDomain восстанавливает отчёт из хранилища как есть (без пересчёта статуса):
 // отчёт — исторический факт, даже если правила с тех пор поменялись.
-func (rec reportRecord) toDomain() domain.Report {
+func (rec reportRecord) toDomain() (domain.Report, error) {
+	id, err := domain.ParseID(rec.ID)
+	if err != nil {
+		return domain.Report{}, fmt.Errorf("invalid stored report ID %q: %w", rec.ID, err)
+	}
+	submissionID, err := domain.ParseID(rec.SubmissionID)
+	if err != nil {
+		return domain.Report{}, fmt.Errorf("invalid submission ID in report %s: %w", id, err)
+	}
+	fileID, err := domain.ParseID(rec.FileID)
+	if err != nil {
+		return domain.Report{}, fmt.Errorf("invalid artifact ID in report %s: %w", id, err)
+	}
 	checks := make([]domain.CheckResult, 0, len(rec.Checks))
 	for _, c := range rec.Checks {
 		checks = append(checks, domain.CheckResult{Name: c.Name, Passed: c.Passed, Severity: domain.Severity(c.Severity), Message: c.Message})
 	}
 	sub := domain.SubmissionRef{
-		SubmissionID: rec.SubmissionID, FileID: rec.FileID, Filename: rec.Filename,
+		SubmissionID: submissionID, FileID: fileID, Filename: rec.Filename,
 		Student: rec.Student, AssignmentID: rec.AssignmentID, Attempt: rec.Attempt,
 	}
-	return domain.RestoreReport(rec.ID, sub, domain.Status(rec.Status), domain.Language(rec.Language), checks, rec.CreatedAt)
+	return domain.RestoreReport(id, sub, domain.Status(rec.Status), domain.Language(rec.Language), checks, rec.CreatedAt), nil
 }

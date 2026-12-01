@@ -88,7 +88,7 @@ Analysis получает от gateway только ссылку на сдачу
 | `internal/app` | Выполняет сценарии, определяет входной порт и исходящие порты |
 | `internal/domain` | Моделирует сдачи в Store и проверки в Analysis |
 | `internal/projection` | Собирает данные для клиентского API Gateway |
-| `internal/adapters/out` | Реализует исходящие порты для диска, JSON, HTTP, ZIP, часов и UUID |
+| `internal/adapters/out` | Реализует исходящие порты для диска, JSON, HTTP, ZIP и часов |
 
 ```text
 adapters/in ──▶ app ──▶ domain / projection
@@ -101,6 +101,9 @@ adapters/out ────┴────────────┘
 `SubmissionRepository`. Реализации передаются из `main`. HTTP- и JSON-форматы
 описываются собственными DTO и record-типами адаптеров. Клиенты Gateway переводят
 ответы соседних сервисов в свои проекции и ошибки приложения.
+Домены Store и Analysis хранят идентификаторы как `domain.ID` на базе `uuid.UUID`.
+`domain.NewID()` создаёт UUIDv7 через стандартную библиотеку Go 1.27.
+Адаптеры представляют идентификаторы строками в HTTP, JSON и именах файлов.
 
 `internal/architecture/dependencies_test.go` в каждом Go-модуле проверяет зависимости
 ядра и адаптеров. В частности, приложение не может импортировать адаптер, а входной
@@ -262,7 +265,7 @@ docker compose stop storing    # сдача → 503 storing_unavailable
   * в orchestrator gateway протекали HTTP-детали (`contentType` + `io.Reader` multipart-тела,
     `json.RawMessage`, HTTP-код в ошибке). Теперь оркестратор работает с доменными типами
     и `ServiceError{Kind}`, а HTTP ↔ Kind переводится только в адаптерах и транспорте;
-  * `time.Now` и генерация ID не инжектировались. Теперь это порты `Clock` и `IDGenerator`, а ID — `uuid.NewV7()` из stdlib Go 1.27;
+  * вынес получение времени в порт `Clock`;
   * хранилище было только in-memory. Теперь это JSON-файлы на volume, которые переживают перезапуск;
   * дописал все `TODO`, тесты (доменные, use case'ы на фейках, архитектурный), OpenAPI, Postman и этот README.
 

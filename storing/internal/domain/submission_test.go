@@ -12,7 +12,7 @@ var now = time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 
 func validArtifact(t *testing.T) Artifact {
 	t.Helper()
-	a, err := NewArtifact("f1", "proj.zip", "application/zip", 10, "abc", now)
+	a, err := NewArtifact(NewID(), "proj.zip", "application/zip", 10, "abc", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestNewSubmission(t *testing.T) {
 	a := validArtifact(t)
 	student, _ := NewStudent("ivanov")
 	assignment, _ := NewAssignmentID("hw-3")
-	s, err := NewSubmission("s1", student, assignment, a, now)
+	s, err := NewSubmission(NewID(), student, assignment, a, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestNewSubmission(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := RestoreSubmission("s1", student, assignment, tt.artifact, tt.attempt, now)
+			_, err := RestoreSubmission(NewID(), student, assignment, tt.artifact, tt.attempt, now)
 			var ve *ValidationError
 			if !errors.As(err, &ve) || ve.Field != tt.wantField {
 				t.Fatalf("want error on %q, got %v", tt.wantField, err)
@@ -94,7 +94,7 @@ func TestNewSubmission(t *testing.T) {
 }
 
 func TestNewArtifactAllowsEmptyFile(t *testing.T) {
-	a, err := NewArtifact("f1", "empty.zip", "", 0, "", now)
+	a, err := NewArtifact(NewID(), "empty.zip", "", 0, "", now)
 	if err != nil {
 		t.Fatalf("0-byte file must be stored (analysis marks it as failed): %v", err)
 	}

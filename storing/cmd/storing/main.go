@@ -42,7 +42,7 @@ func run() error {
 		return err
 	}
 
-	svc := app.NewService(repo, blobs, system.UUIDGenerator{}, system.Clock{})
+	svc := app.NewService(repo, blobs, system.Clock{})
 	handler := httpapi.NewHandler(svc, cfg.MaxUploadBytes)
 
 	srv := &http.Server{

@@ -41,7 +41,7 @@ func (c CheckResult) Failed() bool { return !c.Passed && c.Severity == SeverityC
 
 // Report — неизменяемый результат одной проверки. Повторный анализ создаёт новый отчёт.
 type Report struct {
-	id         string
+	id         ID
 	submission SubmissionRef
 	status     Status
 	language   Language
@@ -51,7 +51,7 @@ type Report struct {
 
 // NewReport определяет статус по результатам: одна проваленная критичная проверка
 // делает отчёт красным.
-func NewReport(id string, sub SubmissionRef, lang Language, checks []CheckResult, now time.Time) Report {
+func NewReport(id ID, sub SubmissionRef, lang Language, checks []CheckResult, now time.Time) Report {
 	status := StatusSuccess
 	for _, c := range checks {
 		if c.Failed() {
@@ -64,14 +64,14 @@ func NewReport(id string, sub SubmissionRef, lang Language, checks []CheckResult
 
 // RestoreReport восстанавливает исторический отчёт с сохранённым статусом.
 // Текущая политика применяется только при создании нового отчёта.
-func RestoreReport(id string, sub SubmissionRef, status Status, lang Language, checks []CheckResult, createdAt time.Time) Report {
+func RestoreReport(id ID, sub SubmissionRef, status Status, lang Language, checks []CheckResult, createdAt time.Time) Report {
 	return Report{
 		id: id, submission: sub, status: status, language: lang,
 		checks: slices.Clone(checks), createdAt: createdAt.UTC(),
 	}
 }
 
-func (r Report) ID() string                { return r.id }
+func (r Report) ID() ID                    { return r.id }
 func (r Report) Submission() SubmissionRef { return r.submission }
 func (r Report) Status() Status            { return r.status }
 func (r Report) Language() Language        { return r.language }
@@ -83,7 +83,7 @@ func (r Report) Success() bool             { return r.status == StatusSuccess }
 // после повторного анализа старые отчёты остаются в истории, но в сводку не идут.
 // Результат отсортирован по времени создания отчёта.
 func LatestPerSubmission(reports []Report) []Report {
-	latest := make(map[string]Report, len(reports))
+	latest := make(map[ID]Report, len(reports))
 	for _, r := range reports {
 		cur, ok := latest[r.submission.SubmissionID]
 		if !ok || r.createdAt.After(cur.createdAt) {

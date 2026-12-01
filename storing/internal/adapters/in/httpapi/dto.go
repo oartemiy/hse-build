@@ -43,7 +43,7 @@ type ErrorResponse struct {
 
 func newArtifactResponse(a domain.Artifact) ArtifactResponse {
 	return ArtifactResponse{
-		FileID:      a.ID,
+		FileID:      a.ID.String(),
 		Filename:    a.Filename,
 		ContentType: a.ContentType,
 		Size:        a.Size,
@@ -55,12 +55,12 @@ func newArtifactResponse(a domain.Artifact) ArtifactResponse {
 func newSubmissionResponse(s domain.Submission) SubmissionResponse {
 	a := s.Artifact()
 	return SubmissionResponse{
-		SubmissionID: s.ID(),
+		SubmissionID: s.ID().String(),
 		Student:      s.Student().String(),
 		AssignmentID: s.AssignmentID().String(),
 		Attempt:      s.Attempt(),
 		CreatedAt:    formatTime(s.CreatedAt()),
-		FileID:       a.ID,
+		FileID:       a.ID.String(),
 		Filename:     a.Filename,
 		Size:         a.Size,
 		SHA256:       a.SHA256,

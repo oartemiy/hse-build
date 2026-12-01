@@ -56,7 +56,7 @@ func NewAssignmentID(raw string) (AssignmentID, error) {
 
 // Artifact — метаданные сохранённого файла. Сами байты лежат в хранилище под ключом ID.
 type Artifact struct {
-	ID          string
+	ID          ID
 	Filename    string // всегда безопасное базовое имя, без каталогов
 	ContentType string
 	Size        int64 // 0 допустим: пустой файл — забота анализа, а не хранилища
@@ -65,10 +65,10 @@ type Artifact struct {
 }
 
 // NewArtifact создаёт артефакт, приводя имя файла к безопасному базовому имени.
-func NewArtifact(id, filename, contentType string, size int64, sha256 string, now time.Time) (Artifact, error) {
+func NewArtifact(id ID, filename, contentType string, size int64, sha256 string, now time.Time) (Artifact, error) {
 	name := SafeFilename(filename)
 	switch {
-	case id == "":
+	case id == (ID{}):
 		return Artifact{}, invalid("file_id", "пустой идентификатор")
 	case name == "":
 		return Artifact{}, invalid("file", "не указано имя файла")
@@ -91,7 +91,7 @@ func NewArtifact(id, filename, contentType string, size int64, sha256 string, no
 // Submission — корень агрегата сдачи. Файл входит в агрегат своими
 // метаданными. Сами байты хранятся отдельно под ключом Artifact.ID.
 type Submission struct {
-	id         string
+	id         ID
 	student    Student
 	assignment AssignmentID
 	artifact   Artifact
@@ -100,20 +100,20 @@ type Submission struct {
 }
 
 // NewSubmission создаёт новую сдачу до регистрации в репозитории.
-func NewSubmission(id string, student Student, assignment AssignmentID, artifact Artifact, now time.Time) (Submission, error) {
+func NewSubmission(id ID, student Student, assignment AssignmentID, artifact Artifact, now time.Time) (Submission, error) {
 	return RestoreSubmission(id, student, assignment, artifact, 1, now)
 }
 
 // RestoreSubmission собирает агрегат из сохранённых метаданных.
-func RestoreSubmission(id string, student Student, assignment AssignmentID, artifact Artifact, attempt int, createdAt time.Time) (Submission, error) {
+func RestoreSubmission(id ID, student Student, assignment AssignmentID, artifact Artifact, attempt int, createdAt time.Time) (Submission, error) {
 	switch {
-	case id == "":
+	case id == (ID{}):
 		return Submission{}, invalid("submission_id", "пустой идентификатор")
 	case student == (Student{}):
 		return Submission{}, invalid("student", "обязательное поле")
 	case assignment == (AssignmentID{}):
 		return Submission{}, invalid("assignment_id", "обязательное поле")
-	case artifact.ID == "":
+	case artifact.ID == (ID{}):
 		return Submission{}, invalid("file_id", "сдача без артефакта")
 	case attempt < 1:
 		return Submission{}, invalid("attempt", "номер попытки начинается с 1")
@@ -124,7 +124,7 @@ func RestoreSubmission(id string, student Student, assignment AssignmentID, arti
 	}, nil
 }
 
-func (s Submission) ID() string                 { return s.id }
+func (s Submission) ID() ID                     { return s.id }
 func (s Submission) Student() Student           { return s.student }
 func (s Submission) AssignmentID() AssignmentID { return s.assignment }
 func (s Submission) Artifact() Artifact         { return s.artifact }

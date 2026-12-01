@@ -8,14 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 
 	"vyshbuild/storing/internal/domain"
 )
-
-// Ключ — это сгенерированный нами идентификатор, но проверяем его всё равно:
-// адаптер не должен доверять вызывающему в вопросах путей на диске.
-var validKey = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // LocalDisk хранит каждый артефакт отдельным файлом в каталоге dir.
 type LocalDisk struct{ dir string }
@@ -29,11 +24,8 @@ func NewLocalDisk(dir string) (*LocalDisk, error) {
 
 // Put пишет во временный файл и атомарно переименовывает его:
 // оборванная загрузка не оставит полуфайл под настоящим ключом.
-func (l *LocalDisk) Put(_ context.Context, key string, r io.Reader) error {
-	p, err := l.path(key)
-	if err != nil {
-		return err
-	}
+func (l *LocalDisk) Put(_ context.Context, key domain.ID, r io.Reader) error {
+	p := filepath.Join(l.dir, key.String())
 	tmp, err := os.CreateTemp(l.dir, ".upload-*")
 	if err != nil {
 		return err
@@ -50,11 +42,8 @@ func (l *LocalDisk) Put(_ context.Context, key string, r io.Reader) error {
 	return os.Rename(tmp.Name(), p)
 }
 
-func (l *LocalDisk) Open(_ context.Context, key string) (io.ReadCloser, error) {
-	p, err := l.path(key)
-	if err != nil {
-		return nil, err
-	}
+func (l *LocalDisk) Open(_ context.Context, key domain.ID) (io.ReadCloser, error) {
+	p := filepath.Join(l.dir, key.String())
 	f, err := os.Open(p)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("blob %s: %w", key, domain.ErrNotFound)
@@ -62,20 +51,10 @@ func (l *LocalDisk) Open(_ context.Context, key string) (io.ReadCloser, error) {
 	return f, err
 }
 
-func (l *LocalDisk) Delete(_ context.Context, key string) error {
-	p, err := l.path(key)
-	if err != nil {
-		return err
-	}
+func (l *LocalDisk) Delete(_ context.Context, key domain.ID) error {
+	p := filepath.Join(l.dir, key.String())
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
-}
-
-func (l *LocalDisk) path(key string) (string, error) {
-	if !validKey.MatchString(key) {
-		return "", fmt.Errorf("invalid blob key %q", key)
-	}
-	return filepath.Join(l.dir, key), nil
 }

@@ -22,12 +22,11 @@ type Service struct {
 	artifacts ArtifactSource
 	inspector ProjectInspector
 	checker   Checker
-	ids       IDGenerator
 	clock     Clock
 }
 
-func NewService(repo ReportRepository, artifacts ArtifactSource, inspector ProjectInspector, checker Checker, ids IDGenerator, clock Clock) *Service {
-	return &Service{repo: repo, artifacts: artifacts, inspector: inspector, checker: checker, ids: ids, clock: clock}
+func NewService(repo ReportRepository, artifacts ArtifactSource, inspector ProjectInspector, checker Checker, clock Clock) *Service {
+	return &Service{repo: repo, artifacts: artifacts, inspector: inspector, checker: checker, clock: clock}
 }
 
 // Analyze скачивает файл, строит снимок проекта, прогоняет проверки и сохраняет отчёт.
@@ -44,19 +43,19 @@ func (s *Service) Analyze(ctx context.Context, cmd AnalyzeCommand) (domain.Repor
 	project := s.inspector.Inspect(ref.Filename, data)
 	lang, checks := s.checker.Check(project)
 
-	report := domain.NewReport(s.ids.NewID(), ref, lang, checks, s.clock.Now())
+	report := domain.NewReport(domain.NewID(), ref, lang, checks, s.clock.Now())
 	if err := s.repo.Save(ctx, report); err != nil {
 		return domain.Report{}, fmt.Errorf("save report: %w", err)
 	}
 	return report, nil
 }
 
-func (s *Service) GetReport(ctx context.Context, id string) (domain.Report, error) {
+func (s *Service) GetReport(ctx context.Context, id domain.ID) (domain.Report, error) {
 	return s.repo.Get(ctx, id)
 }
 
 // LatestForSubmission — актуальный отчёт по сдаче (после повторных проверок — последний).
-func (s *Service) LatestForSubmission(ctx context.Context, submissionID string) (domain.Report, error) {
+func (s *Service) LatestForSubmission(ctx context.Context, submissionID domain.ID) (domain.Report, error) {
 	list, err := s.repo.ListBySubmission(ctx, submissionID)
 	if err != nil {
 		return domain.Report{}, err

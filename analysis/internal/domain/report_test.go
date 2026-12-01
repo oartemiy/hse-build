@@ -7,7 +7,7 @@ import (
 
 func TestReportKeepsOriginalChecks(t *testing.T) {
 	checks := []CheckResult{{Name: "entry_point", Severity: SeverityCritical}}
-	report := NewReport("r1", SubmissionRef{}, "", checks, time.Time{})
+	report := NewReport(NewID(), SubmissionRef{}, "", checks, time.Time{})
 	checks[0].Passed = true
 	report.Checks()[0].Passed = true
 

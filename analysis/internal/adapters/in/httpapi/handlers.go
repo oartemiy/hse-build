@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"vyshbuild/analysis/internal/app"
+	"vyshbuild/analysis/internal/domain"
 )
 
 type Handler struct{ uc app.UseCases }
@@ -42,7 +43,11 @@ func (h *Handler) analyze(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getReport(w http.ResponseWriter, r *http.Request) {
-	rep, err := h.uc.GetReport(r.Context(), r.PathValue("id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	rep, err := h.uc.GetReport(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -51,7 +56,11 @@ func (h *Handler) getReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) latestForSubmission(w http.ResponseWriter, r *http.Request) {
-	rep, err := h.uc.LatestForSubmission(r.Context(), r.PathValue("id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	rep, err := h.uc.LatestForSubmission(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -70,4 +79,13 @@ func (h *Handler) listReports(w http.ResponseWriter, r *http.Request) {
 		items = append(items, newReportResponse(rep))
 	}
 	writeJSON(w, http.StatusOK, ListReportsResponse{Items: items, Count: len(items)})
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (domain.ID, bool) {
+	id, err := domain.ParseID(r.PathValue("id"))
+	if err != nil {
+		writeError(w, r, domain.ErrNotFound)
+		return domain.ID{}, false
+	}
+	return id, true
 }

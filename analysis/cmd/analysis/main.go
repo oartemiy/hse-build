@@ -42,7 +42,7 @@ func run() error {
 	inspector := ziparchive.New(ziparchive.DefaultLimits)
 	checker := domain.NewBuildChecker(rules.Common(cfg.MaxProjectBytes), rules.Profiles())
 
-	svc := app.NewService(repo, store, inspector, checker, system.UUIDGenerator{}, system.Clock{})
+	svc := app.NewService(repo, store, inspector, checker, system.Clock{})
 	handler := httpapi.NewHandler(svc)
 
 	srv := &http.Server{
