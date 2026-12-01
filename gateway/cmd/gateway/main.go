@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"vyshbuild/gateway/internal/adapters/in/httpapi"
-	"vyshbuild/gateway/internal/adapters/out/clients"
+	"vyshbuild/gateway/internal/adapters/primary/httpapi"
+	"vyshbuild/gateway/internal/adapters/secondary/clients"
 	"vyshbuild/gateway/internal/app"
 	"vyshbuild/gateway/internal/config"
 )

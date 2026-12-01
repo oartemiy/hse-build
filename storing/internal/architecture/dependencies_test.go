@@ -55,7 +55,7 @@ func allowedImport(module, model, dir, imported string) bool {
 		local, pure = []string{model}, true
 	case beneath(dir, "app"):
 		local, pure = []string{"app", model}, true
-	case beneath(dir, "adapters/in"), beneath(dir, "adapters/out"):
+	case beneath(dir, "adapters/primary"), beneath(dir, "adapters/secondary"):
 		local = []string{"app", model, dir}
 	case beneath(dir, "config"):
 		local = []string{"config"}

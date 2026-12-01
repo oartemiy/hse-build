@@ -1,7 +1,7 @@
 // Package app — сценарии использования storing-service (application layer).
 //
 // Порты (интерфейсы) объявлены здесь, на стороне потребителя: сервис говорит,
-// что ему нужно, а адаптеры в internal/adapters/out это реализуют. Так зависимости
+// что ему нужно, а адаптеры в internal/adapters/secondary это реализуют. Так зависимости
 // направлены внутрь: infra → app → domain, и никогда наоборот (Dependency Inversion).
 package app
 

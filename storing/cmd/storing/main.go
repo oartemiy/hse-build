@@ -15,10 +15,10 @@ import (
 	"syscall"
 	"time"
 
-	"vyshbuild/storing/internal/adapters/in/httpapi"
-	"vyshbuild/storing/internal/adapters/out/blob"
-	"vyshbuild/storing/internal/adapters/out/jsonrepo"
-	"vyshbuild/storing/internal/adapters/out/system"
+	"vyshbuild/storing/internal/adapters/primary/httpapi"
+	"vyshbuild/storing/internal/adapters/secondary/blob"
+	"vyshbuild/storing/internal/adapters/secondary/jsonrepo"
+	"vyshbuild/storing/internal/adapters/secondary/system"
 	"vyshbuild/storing/internal/app"
 	"vyshbuild/storing/internal/config"
 )

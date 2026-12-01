@@ -84,16 +84,16 @@ Analysis получает от gateway только ссылку на сдачу
 | Путь | Ответственность |
 |---|---|
 | `cmd/<svc>/main.go` | Создаёт реализации и связывает их через порты |
-| `internal/adapters/in/httpapi` | Преобразует HTTP-запросы в вызовы входного порта `app.UseCases` |
+| `internal/adapters/primary/httpapi` | Преобразует HTTP-запросы в вызовы входного порта `app.UseCases` |
 | `internal/app` | Выполняет сценарии, определяет входной порт и исходящие порты |
 | `internal/domain` | Моделирует сдачи в Store и проверки в Analysis |
 | `internal/projection` | Собирает данные для клиентского API Gateway |
-| `internal/adapters/out` | Реализует исходящие порты для диска, JSON, HTTP, ZIP и часов |
+| `internal/adapters/secondary` | Реализует исходящие порты для диска, JSON, HTTP, ZIP и часов |
 
 ```text
-adapters/in ──▶ app ──▶ domain / projection
-                 ▲            ▲
-adapters/out ────┴────────────┘
+adapters/primary ───▶ app ──▶ domain / projection
+                       ▲            ▲
+adapters/secondary ────┴────────────┘
 ```
 
 Оба вида адаптеров используют интерфейсы приложения. Например, HTTP-обработчик

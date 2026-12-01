@@ -1,6 +1,6 @@
 // Package app — сценарии analysis-service и порты, которые им нужны.
 // Адаптеры (HTTP-клиент к storing, zip, хранилище отчётов) реализуют эти
-// интерфейсы в internal/adapters/out, и о них этот пакет ничего не знает.
+// интерфейсы в internal/adapters/secondary, и о них этот пакет ничего не знает.
 package app
 
 import (

@@ -1,6 +1,6 @@
 // Package app — сценарии gateway (оркестрация вызовов storing и analysis).
 //
-// Порты объявлены здесь; HTTP-клиенты в internal/adapters/out/clients — их адаптеры.
+// Порты объявлены здесь; HTTP-клиенты в internal/adapters/secondary/clients — их адаптеры.
 // Сценарий не знает ни URL, ни multipart, ни кодов ответа: только модели представления
 // и типизированную ошибку ServiceError.
 package app
